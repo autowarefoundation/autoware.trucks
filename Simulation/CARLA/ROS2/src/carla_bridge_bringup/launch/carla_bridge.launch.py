@@ -1,4 +1,5 @@
 import os
+import sys
 from launch import LaunchDescription
 from launch.actions import ExecuteProcess, RegisterEventHandler, DeclareLaunchArgument
 from launch.event_handlers import OnProcessIO
@@ -12,6 +13,16 @@ def generate_launch_description():
 
     host_arg = DeclareLaunchArgument('host', default_value='localhost')
     port_arg = DeclareLaunchArgument('port', default_value='2000')
+    map_name_arg = DeclareLaunchArgument(
+        'map_name',
+        default_value='Town04',
+        description='CARLA map to load',
+    )
+    control_profile_arg = DeclareLaunchArgument(
+        'control_profile',
+        default_value='passenger',
+        description='Longitudinal control profile: passenger or truck',
+    )
 
     default_rig_file = os.path.join(ws_root, "config", "carla916.json")
     rig_file_arg = DeclareLaunchArgument(
@@ -22,7 +33,9 @@ def generate_launch_description():
 
     carla_config = ExecuteProcess(
         cmd=[
-            "python3",
+            # Use ROS launch's interpreter so ROS dependencies remain available
+            # even when PATH starts with the isolated CARLA API virtualenv.
+            sys.executable,
             os.path.join(
                 get_package_share_directory("carla_bridge_bringup"),
                 "scripts",
@@ -30,6 +43,8 @@ def generate_launch_description():
             ),
             "--host", LaunchConfiguration("host"),
             "--port", LaunchConfiguration("port"),
+            "--map-name", LaunchConfiguration("map_name"),
+            "--control-profile", LaunchConfiguration("control_profile"),
              "-f", LaunchConfiguration("rig_file"),
             # "-a",
         ],
@@ -53,7 +68,10 @@ def generate_launch_description():
         executable='carla_control_publisher_node',
         name='carla_control_publisher',
         output='screen',
-        parameters=[{'use_sim_time': True}]
+        parameters=[{
+            'use_sim_time': True,
+            'control_profile': LaunchConfiguration('control_profile'),
+        }]
     )
 
     def on_output(event):
@@ -71,7 +89,7 @@ def generate_launch_description():
     )
 
     return LaunchDescription([
-        host_arg, port_arg, rig_file_arg,
+        host_arg, port_arg, map_name_arg, control_profile_arg, rig_file_arg,
         carla_config,
         start_nodes_when_ready,
     ])

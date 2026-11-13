@@ -1,9 +1,8 @@
 # native_coupling: external planar trailer on the native CARLA tractor
 
 Couples the planar tractor/semi-trailer model in `../planar_dynamics` to the native CARLA 0.9.16 tractor
-(`vehicle.carlamotors.european_hgv`). A host process (the CARLA Bridge, added in a later commit) loads this package from source
-and calls it once per tick, before `world.tick()`; the host's synchronous tick owner stays the only process
-that advances the world.
+(`vehicle.carlamotors.european_hgv`). The Bridge (`config_carla.py`) loads this package from source and calls it once per
+tick, before `world.tick()`; the Bridge's synchronous tick owner stays the only process that advances the world.
 
 **Status: experimental.** The trailer parameters are placeholders, the model is horizontal-plane only, and the trailer
 body is a placeholder made of unit primitives. It has not been compared with real-vehicle data.
@@ -45,16 +44,16 @@ Every tick it then:
 
 ## Configuration
 
-The runtime reads two option blocks, `trailer_dynamics` and `trailer_visual`, from the host's rig file:
+Both blocks live in the rig file (`Simulation/CARLA/ROS2/config/carla916_truck.json`):
 
 - `trailer_dynamics`: `enabled`, `module_root` and `parameters_file` (relative to the rig file), `output_directory`,
-  `tractor_geometry_frame`, `controller_gains_per_second`, `max_forward_speed_mps` (the runtime aborts above it;
-  default 4.5 m/s) and `vertical_pin_load`.
+  `tractor_geometry_frame`, `controller_gains_per_second`, `max_forward_speed_mps` (the runtime aborts above it; default 4.5 m/s) and
+  `vertical_pin_load`.
 - `trailer_visual`: body size and height above the road, kingpin position, wheel size, `max_render_hitch_error_m`.
 
 The trailer's own parameters (mass, inertia, kingpin and axle positions, tyre stiffness, brake limits) are read from
 `trailer_work/real_params/vehicle_parameters_to_fill.json`, which is marked `"placeholder": true`.
-The trailer mass must not be added to the tractor's native mass again.
+The tractor's mass is set in the rig's `physics` block; the trailer mass must not be added to it again.
 
 ## Kingpin vertical load
 
