@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "placeholder": true,
+  "tractor": {
+    "mass_kg": 8000.0,
+    "yaw_inertia_kg_m2": 40000.0,
+    "hitch_x_m": -1.7,
+    "drag_area_m2": 4.5,
+    "axles": [
+      {"name": "front", "x_m": 3.7, "cornering_stiffness_n_per_rad": 110000.0, "max_brake_force_n": 15000.0, "drive_fraction": 0.0, "steered": true},
+      {"name": "rear_1", "x_m": -1.45, "cornering_stiffness_n_per_rad": 140000.0, "max_brake_force_n": 22000.0, "drive_fraction": 0.5},
+      {"name": "rear_2", "x_m": -2.75, "cornering_stiffness_n_per_rad": 140000.0, "max_brake_force_n": 22000.0, "drive_fraction": 0.5}
+    ]
+  },
+  "trailer": {
+    "mass_kg": 20000.0,
+    "yaw_inertia_kg_m2": 250000.0,
+    "hitch_x_m": 4.0,
+    "drag_area_m2": 3.0,
+    "axles": [
+      {"name": "axle_1", "x_m": -2.7, "cornering_stiffness_n_per_rad": 100000.0, "max_brake_force_n": 18000.0},
+      {"name": "axle_2", "x_m": -4.0, "cornering_stiffness_n_per_rad": 100000.0, "max_brake_force_n": 18000.0},
+      {"name": "axle_3", "x_m": -5.3, "cornering_stiffness_n_per_rad": 100000.0, "max_brake_force_n": 18000.0}
+    ]
+  }
+}
