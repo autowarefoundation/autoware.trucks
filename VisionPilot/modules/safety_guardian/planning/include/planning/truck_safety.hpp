@@ -37,6 +37,11 @@ struct TruckSafetyConfig {
     // Deceleration commanded while LIMITED and above limited_speed_mps (0 = legacy: brake_mps2, i.e. a
     // full pedal in the Bridge). Stopped/Recovering and every hazard stop keep using brake_mps2.
     double limited_decel_mps2 = 0.0;
+    // Graded LIMITED speed cap (0 = legacy: always limited_speed_mps). With reason lane_warning the cap runs
+    // linearly from limited_warn_speed_mps at the warning thresholds to limited_stop_speed_mps at the stop
+    // thresholds (the larger of the cte and epsi fractions). nearfield_speed_mps caps nearfield_uncertain.
+    // Warning/stop thresholds are unchanged; limited_speed_mps <= limited_stop <= limited_warn.
+    double limited_warn_speed_mps = 0.0, limited_stop_speed_mps = 0.0, nearfield_speed_mps = 0.0;
     double capability_mps2() const { return brake_capability_mps2 > 0.0 ? brake_capability_mps2 : brake_mps2; }
     double steering_limit_rad = 0.18;
     double stable_s = 1.0, stop_hold_s = 1.0, presteer_s = 1.2;
@@ -94,6 +99,7 @@ private:
     bool stable(bool condition, double now);
     void stop(const char* reason, double now);
     double recovery_speed(const Input& input) const;
+    double limited_cap(const Input& input) const;
     TruckSafetyConfig cfg_;
     Mode mode_ = Mode::Stopped;
     const char* reason_ = "startup";
@@ -102,6 +108,7 @@ private:
     double best_cte_ = 0.0, best_epsi_ = 0.0, best_preview_ = 0.0, last_progress_ = 0.0;
     double session_start_ = -1.0, session_distance_ = 0.0;
     bool recovery_failed_ = false;
+    double limited_cap_now_ = 0.0;
     bool have_path_ = false, path_hold_ = false, path_retained_extended_ = false;
     bool retained_active_ = false;
     double path_loss_distance_m_ = 0.0, retained_target_speed_ = 0.0;

@@ -238,6 +238,12 @@ Config load_vision_pilot_config()
         optional(kv, "truck_safety.brake_mps2", "2.0"), "truck_safety.brake_mps2");
     cfg.truck_safety.limited_decel_mps2 = parse_double(
         optional(kv, "truck_safety.limited_decel_mps2", "0.0"), "truck_safety.limited_decel_mps2");
+    cfg.truck_safety.limited_warn_speed_mps = parse_double(
+        optional(kv, "truck_safety.limited_warn_speed_mps", "0.0"), "truck_safety.limited_warn_speed_mps");
+    cfg.truck_safety.limited_stop_speed_mps = parse_double(
+        optional(kv, "truck_safety.limited_stop_speed_mps", "0.0"), "truck_safety.limited_stop_speed_mps");
+    cfg.truck_safety.nearfield_speed_mps = parse_double(
+        optional(kv, "truck_safety.nearfield_speed_mps", "0.0"), "truck_safety.nearfield_speed_mps");
     cfg.truck_safety.brake_capability_mps2 = parse_double(
         optional(kv, "truck_safety.brake_capability_mps2", "0.0"), "truck_safety.brake_capability_mps2");
     cfg.truck_safety.recovery_accel_mps2 = parse_double(

@@ -1,3 +1,4 @@
+#include <cstring>
 #include <planning/truck_safety.hpp>
 #include <algorithm>
 #include <cmath>
@@ -33,6 +34,15 @@ void TruckSafetyConfig::validate() const
         throw std::invalid_argument("limited_decel_mps2 must be within [0, brake_mps2]");
     if (!std::isfinite(brake_capability_mps2) || brake_capability_mps2 < 0.0)
         throw std::invalid_argument("brake_capability_mps2 must be finite and non-negative");
+    if (!std::isfinite(limited_warn_speed_mps) || !std::isfinite(limited_stop_speed_mps)
+        || !std::isfinite(nearfield_speed_mps) || limited_warn_speed_mps < 0.0 || limited_stop_speed_mps < 0.0
+        || nearfield_speed_mps < 0.0)
+        throw std::invalid_argument("graded LIMITED speeds must be finite and non-negative");
+    if (limited_warn_speed_mps > 0.0
+        && !(limited_speed_mps <= limited_stop_speed_mps && limited_stop_speed_mps <= limited_warn_speed_mps))
+        throw std::invalid_argument("graded LIMITED speeds need limited_speed <= limited_stop <= limited_warn");
+    if (nearfield_speed_mps > 0.0 && nearfield_speed_mps < limited_speed_mps)
+        throw std::invalid_argument("nearfield_speed_mps must be at least limited_speed_mps");
     if (!std::isfinite(path_retain_s) || !std::isfinite(path_retain_distance_m)
         || !std::isfinite(path_retain_speed_mps) || path_retain_s < 0.0
         || path_retain_distance_m < 0.0 || path_retain_speed_mps < 0.0)
@@ -72,6 +82,20 @@ void TruckSafety::stop(const char* reason, double now)
     mode_ = Mode::Stopped;
     reason_ = reason;
     stable_since_ = -1.0;
+}
+
+double TruckSafety::limited_cap(const Input& in) const
+{
+    if (std::strcmp(reason_, "nearfield_uncertain") == 0 && cfg_.nearfield_speed_mps > 0.0)
+        return cfg_.nearfield_speed_mps;
+    if (std::strcmp(reason_, "lane_warning") == 0 && cfg_.limited_warn_speed_mps > 0.0) {
+        const double fraction_cte = (std::abs(in.cte_m) - cfg_.warn_cte_m) / (cfg_.stop_cte_m - cfg_.warn_cte_m);
+        const double fraction_epsi = (std::abs(in.epsi_rad) - cfg_.warn_epsi_rad)
+            / (cfg_.stop_epsi_rad - cfg_.warn_epsi_rad);
+        const double fraction = std::clamp(std::max(fraction_cte, fraction_epsi), 0.0, 1.0);
+        return cfg_.limited_warn_speed_mps + fraction * (cfg_.limited_stop_speed_mps - cfg_.limited_warn_speed_mps);
+    }
+    return cfg_.limited_speed_mps;
 }
 
 double TruckSafety::recovery_speed(const Input& in) const
@@ -321,8 +345,9 @@ TruckSafety::Decision TruckSafety::update(const Input& in)
         stable_since_ = -1.0;
     }
     double cap = mode_ == Mode::Normal ? std::numeric_limits<double>::infinity()
-        : mode_ == Mode::Limited ? cfg_.limited_speed_mps
+        : mode_ == Mode::Limited ? limited_cap(in)
         : mode_ == Mode::Recovering ? recovery_speed(in) : 0.0;
+    limited_cap_now_ = mode_ == Mode::Limited ? cap : 0.0;
     double approach_cap=std::numeric_limits<double>::infinity();
     if(std::isfinite(gap) && gap>=0.) {
         // Start slowing before the hard stop envelope. Previously the normal
@@ -388,8 +413,9 @@ void TruckSafety::apply(Plan& plan, const Input& in, double wheelbase_m)
         // LIMITED is a warning state, not an emergency: with limited_decel_mps2 set, slowing down towards
         // limited_speed_mps is bounded by it instead of the full command (pedal 1.0 in the Bridge).
         const double strongest = cfg_.limited_decel_mps2 > 0.0 ? cfg_.limited_decel_mps2 : cfg_.brake_mps2;
+        const double limited_target = limited_cap_now_ > 0.0 ? limited_cap_now_ : cfg_.limited_speed_mps;
         plan.acceleration = std::min(plan.acceleration,
-            std::clamp(0.5 * (cfg_.limited_speed_mps - in.speed_mps),
+            std::clamp(0.5 * (limited_target - in.speed_mps),
                        -strongest, cfg_.recovery_accel_mps2));
     }
     for (auto& delta : plan.steering)
