@@ -201,7 +201,8 @@ static void draw_path_corridor(cv::Mat & img, const ProductionView & view)
   std::vector<cv::Point> lp, rp;
 
   for (float x = x_start; x <= x_end + 0.01f; x += kStep) {
-    const float yc = a * x * x + b * x + c;
+    double yc=a*x*x+b*x+c,yaw=0;
+    if (!view.reference.empty() && !visionpilot::path_at_x(view.reference,x,yc,yaw)) continue;
     lp.push_back(world_to_px(x, yc + 1.f));  // +1 m left of ego path
     rp.push_back(world_to_px(x, yc - 1.f));  // −1 m right of ego path
   }
@@ -310,8 +311,8 @@ static void draw_cipo_boxes(cv::Mat & img, const ProductionView & view)
 static void draw_speed(cv::Mat & img, double speed_ms)
 {
   char num_buf[32];
-  std::snprintf(num_buf, sizeof(num_buf), "%.0f", speed_ms * 2.23694);
-  const char * unit_buf = "mph";
+  std::snprintf(num_buf, sizeof(num_buf), "%.1f", speed_ms * 3.6);
+  const char * unit_buf = "km/h";
 
   int bl = 0;
   const cv::Size num_ts = cv::getTextSize(num_buf, cv::FONT_HERSHEY_DUPLEX, 1.1, 2, &bl);
@@ -339,7 +340,9 @@ static void draw_speed(cv::Mat & img, double speed_ms)
     overlay, unit_buf, cv::Point(unit_tx, unit_ty), cv::FONT_HERSHEY_DUPLEX, 0.5,
     cv::Scalar(255, 255, 255), 1, cv::LINE_AA);
 
-  cv::addWeighted(overlay, 1.0, img, 0.5, 0, img);
+  // `overlay` is a full copy of the frame plus the speed text. Blending it with
+  // `img` at 1.0 + 0.5 made the whole HUD frame 1.5x brighter (display only).
+  overlay.copyTo(img);
 }
 
 // ─── Helper: production HUD text (Duplex + subtle shadow) ────────────────────
@@ -455,13 +458,13 @@ static void draw_top_vignette(cv::Mat & img)
 static void draw_speed_limit(cv::Mat & img, double speed_limit_ms)
 {
   if (speed_limit_ms <= 0.0) return;
-  const int mph = static_cast<int>(std::round(speed_limit_ms * 2.23694));
+  const double kmh = speed_limit_ms * 3.6;
 
   char lbl[16];
-  std::snprintf(lbl, sizeof(lbl), "%d", mph);
+  std::snprintf(lbl, sizeof(lbl), "%.1f", kmh);
 
   const int box_x = 14, box_y = 14;
-  const int box_w = 68, box_h = 76;
+  const int box_w = 88, box_h = 76;
 
   // White rounded rectangle outline
   cv::rectangle(
@@ -474,7 +477,7 @@ static void draw_speed_limit(cv::Mat & img, double speed_limit_ms)
 
   // Speed number
   draw_hud_text_centered(
-    img, lbl, box_x + box_w / 2, box_y + 58, 0.90, cv::Scalar(255, 255, 255), 2);
+    img, lbl, box_x + box_w / 2, box_y + 58, 0.80, cv::Scalar(255, 255, 255), 2);
 }
 
 // ─── Draw: AutoDrive-only in-path CIPO arrow (AD detects, AutoSpeed misses) ──
@@ -491,6 +494,11 @@ static void draw_ad_only_cipo(cv::Mat & img, const ProductionView & view)
   const float xw = view.ad_distance_m;
   float yw = 0.f;
   if (view.path_valid) yw = view.path_a * xw * xw + view.path_b * xw + view.path_c;
+  if (!view.reference.empty()) {
+    double y=0,yaw=0;
+    if (!visionpilot::path_at_x(view.reference,xw,y,yaw)) return;
+    yw=y;
+  }
 
   std::vector<cv::Point2f> src = {cv::Point2f(xw, yw)}, dst;
   cv::perspectiveTransform(src, dst, H_w2px);
@@ -578,6 +586,7 @@ ProductionView ProductionView::from(
     pv.path_x_min_m = r.lateral.path_x_min_m;
     pv.path_x_max_m = r.lateral.path_x_max_m;
     pv.path_valid = true;
+    pv.reference = r.lateral.reference;
   }
 
   pv.detections.reserve(r.auto_speed.detections.size());
@@ -634,11 +643,13 @@ bool Visualization::stop() const
 
 Visualization::Visualization(Config cfg)
 {
-  if (cfg.webrtc_on) {
+  if (cfg.webrtc_on && !cfg.pip_window) {
     visual_interface = std::make_unique<WebRTCStreamer>();
     static_cast<WebRTCStreamer *>(visual_interface.get())->init(cfg.webrtc_port);
   } else {
-    visual_interface = std::make_unique<LocalDisplay>(cfg.show_window);
+    visual_interface = std::make_unique<LocalDisplay>(
+      cfg.show_window, cfg.pip_window, cfg.pip_width, cfg.pip_height, cfg.pip_x, cfg.pip_y,
+      cfg.pip_fps);
   }
 }
 

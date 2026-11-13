@@ -27,6 +27,7 @@ add_library(planning
         src/planning.cpp
         src/longitudinal_planning.cpp
         src/lateral_planning.cpp
+        src/truck_safety.cpp
 
 )
 

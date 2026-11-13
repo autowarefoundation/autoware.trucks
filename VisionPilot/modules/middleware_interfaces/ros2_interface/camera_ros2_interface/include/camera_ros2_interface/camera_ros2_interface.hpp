@@ -69,6 +69,7 @@ public:
     * Returns empty cv::Mat if no frames have been received yet.
     */
     std::tuple<bool, cv::Mat> get_latest_frame();
+    double frame_timestamp_s() const override;
 
 
     // /**
@@ -119,6 +120,7 @@ public:
     void reset_stats();
 
 private:
+    double latest_stamp_s_ = -1.0, consumed_stamp_s_ = -1.0;
     std::string topic_name;
 
     /**

@@ -17,4 +17,5 @@ target_link_libraries(vehicle_ros2_interface
         vehicle_interface
         rclcpp::rclcpp
         std_msgs::std_msgs__rosidl_generator_cpp
+        std_msgs::std_msgs__rosidl_typesupport_cpp
 )

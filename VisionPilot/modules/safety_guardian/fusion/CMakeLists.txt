@@ -5,6 +5,7 @@ find_package(OpenCV REQUIRED COMPONENTS core)
 add_library(fusion
     src/longitudinal_fusion.cpp
     src/lateral_fusion.cpp
+    src/stable_path.cpp
 )
 
 target_include_directories(fusion

@@ -3,6 +3,7 @@
 #include <models/auto_drive.hpp>
 #include <models/auto_steer.hpp>
 #include <opencv2/core.hpp>
+#include <common/reference_path.hpp>
 #include <random>
 #include <string>
 #include <vector>
@@ -19,7 +20,8 @@ struct LateralFusionEstimate {
     bool valid = false;
 
     // ── Particle-filter tracked outputs (ready for planning) ──────────────────
-    float cte_m          = 0.f;   // cross-track error [m]; +ve = ego right of path
+    // Path-minus-ego quantities; negate CTE/yaw before calling Planner.
+    float cte_m          = 0.f;   // path lateral offset [m]; +ve = path left of ego
     float cte_rate_mps   = 0.f;   // d(cte)/dt [m/s]
     float yaw_rad        = 0.f;   // yaw error [rad];  +ve = path heading left
     float yaw_rate_rps   = 0.f;   // d(yaw)/dt [rad/s]
@@ -31,8 +33,9 @@ struct LateralFusionEstimate {
 
     // ── Raw intermediates for debug / downstream use ───────────────────────────
     bool  path_valid         = false;  // RANSAC polynomial fit succeeded
-    float raw_cte_m          = 0.f;   // CTE direct from polynomial (= c-coeff)
-    float raw_yaw_rad        = 0.f;   // yaw direct from polynomial (= atan(b))
+    const char* path_reason  = "model_invalid";
+    float raw_cte_m          = 0.f;   // path offset at closest observed waypoint
+    float raw_yaw_rad        = 0.f;   // path heading at closest observed waypoint
     float raw_path_curvature = 0.f;   // κ sampled along fitted path (median)
     float raw_ad_curvature   = 0.f;   // curvature_raw from AutoDrive (scaled)
     int   path_inliers       = 0;     // RANSAC inlier count
@@ -42,7 +45,21 @@ struct LateralFusionEstimate {
     // Forward extent of RANSAC inliers [m] — cap path visualization / MPC samples
     float path_x_min_m = 0.f;
     float path_x_max_m = 0.f;
+    // Truck reference: explicit sampled geometry, never reconstructed from CTE.
+    std::vector<visionpilot::PathPoint> reference, raw_reference;
+    visionpilot::Pose2D reference_pose;
+    double reference_stamp_s = -1.0;
+    bool nearfield_trusted = true;
+    bool history_used = false;
+    // True only on a rejected frame that still carries a well-supported
+    // earlier reference (see Config::window_collapse_ratio). The safety layer
+    // may keep following that motion-compensated path for a bounded time.
+    bool path_retained = false;
+    float fit_rmse_m = 0.f;
 };
+
+// Move a captured reference to the pose at which the command will be issued.
+void rebase_reference(LateralFusionEstimate& reference, const visionpilot::Pose2D& target);
 
 // ─── LateralFusion ────────────────────────────────────────────────────────────
 //
@@ -76,6 +93,26 @@ public:
         // CTE on a straight road (camera not at vehicle centreline).
         // Subtracted from raw polynomial CTE before it enters the particle filter.
         float cte_bias_m             = 0.0f;
+        float reference_x_m          = -1.0f; // <0: closest observation; >=0: fixed reference
+        bool robust_path = false;
+        float path_memory_s = 15.f;
+        float max_observed_range_m = 45.f;
+        float near_line_span_m = 12.f;
+        float temporal_jump_threshold_m = .8f;
+        float temporal_candidate_delta_m = .25f;
+        float temporal_candidate_stable_s = .55f;
+        // Window-collapse guard (0 disables, which keeps the previous behaviour).
+        // When a candidate that disagrees with the motion-compensated reference
+        // also spans less than ratio * the previous fit's span, it must stay
+        // consistent for collapse_candidate_stable_s before it replaces the
+        // reference and clears the history. Only references whose last fit
+        // spanned at least retain_min_span_m are reported as retainable.
+        float window_collapse_ratio = 0.f;
+        float collapse_candidate_stable_s = 3.f;
+        float retain_min_span_m = 8.f;
+        // The motion-compensated reference must still reach this far ahead of
+        // the truck, otherwise the pure-pursuit lookahead would leave it.
+        float retain_min_ahead_m = 6.f;
 
 
         // Measurement 1-sigma
@@ -111,7 +148,8 @@ public:
     LateralFusionEstimate update(
         const models::AutoSteerOutput& steer,
         const models::AutoDriveOutput& drive,
-        float dt_s = -1.f
+        float dt_s = -1.f,
+        const visionpilot::Pose2D& pose = {}
     );
 
     void reset();
@@ -122,11 +160,21 @@ public:
     void set_H(const cv::Mat& H) { H_ = H.clone(); }
 
 private:
+    LateralFusionEstimate update_reference(const models::AutoSteerOutput& steer,
+                                          float dt, const visionpilot::Pose2D& pose);
+    struct RememberedPoint { visionpilot::PathPoint world; double stamp_s; };
+    std::vector<RememberedPoint> observations_;
+    LateralFusionEstimate previous_reference_;
+    double reference_time_s_ = 0.0;
+    double candidate_since_s_ = -1.0;
+    std::vector<visionpilot::PathPoint> candidate_reference_;
+    visionpilot::Pose2D candidate_pose_;
     // ── Path processing ───────────────────────────────────────────────────────
     struct WorldPt { float x, y; };   // x = forward [m], y = lateral [m, +left]
 
     struct PathParams {
         bool  valid     = false;
+        const char* reason = "insufficient_points";
         float a         = 0.f;        // y = a·x² + b·x + c
         float b         = 0.f;
         float c         = 0.f;

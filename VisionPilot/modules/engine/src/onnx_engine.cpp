@@ -50,8 +50,13 @@ std::unique_ptr<Ort::Session> OnnxEngine::create_cpu_session(
 {
     Ort::SessionOptions opts;
     opts.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_DISABLE_ALL);
+    opts.SetIntraOpNumThreads(cfg_.cpu_intra_op_threads);
+    opts.SetInterOpNumThreads(1);
+    opts.AddConfigEntry("session.intra_op.allow_spinning", "0");
+    opts.AddConfigEntry("session.inter_op.allow_spinning", "0");
 
-    printf("[OnnxEngine] Creating CPU session → %s\n", model_path.c_str());
+    printf("[OnnxEngine] Creating CPU session → %s (threads=%d, spinning=off)\n",
+           model_path.c_str(), cfg_.cpu_intra_op_threads);
     return std::make_unique<Ort::Session>(env_, model_path.c_str(), opts);
 }
 
