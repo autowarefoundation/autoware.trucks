@@ -334,7 +334,8 @@ static void draw_bev_fused_ego_path(cv::Mat& img,
     const float a = lat.path_a, b = lat.path_b, c = lat.path_c;
     std::vector<cv::Point> poly;
     for (float x = 0.f; x <= x_end; x += 1.f) {
-        const float y = a * x * x + b * x + c;
+        double y=a*x*x+b*x+c,yaw=0;
+        if (!lat.reference.empty() && !visionpilot::path_at_x(lat.reference,x,y,yaw)) continue;
         if (std::abs(y) > kLatMaxM) continue;
         const cv::Point p = world_to_bev_px(x, y, pw, ph, kPxPerM);
         if (p.x < 2 || p.x >= pw - 2 || p.y < 20 || p.y >= ph - 2) continue;
@@ -363,7 +364,8 @@ static void draw_fused_path_on_image(cv::Mat& img,
     const float a = lat.path_a, b = lat.path_b, c = lat.path_c;
     std::vector<cv::Point2f> world_pts;
     for (float x = x_start; x <= x_end; x += 1.5f) {
-        const float y = a * x * x + b * x + c;
+        double y=a*x*x+b*x+c,yaw=0;
+        if (!lat.reference.empty() && !visionpilot::path_at_x(lat.reference,x,y,yaw)) continue;
         if (std::abs(y) > 12.f) continue;
         world_pts.emplace_back(x, y);
     }

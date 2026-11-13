@@ -7,7 +7,10 @@ class LongitudinalPlanner {
 public:
     struct Config {
         double speed_limit;  // m/s
-        double a     = 1.5;    // max comfortable acceleration  (m/s²)
+        double a     = 1.5;    // max comfortable acceleration  (m/s²); also scales car-following
+        // IDM scale used on a free road. 0 = same as `a`. It blends back to `a` as a lead
+        // vehicle's interaction term approaches 1, so following keeps its old behaviour.
+        double a_free = 0.0;
         double b     = 3.0;    // comfortable deceleration      (m/s²)
         double T     = 1.5;    // desired time-headway          (s)
         double s0    = 2.0;    // minimum gap at standstill     (m)
@@ -24,7 +27,10 @@ public:
     //   has_cipo      : CIPO in front
     //   cipo_v        : lead-vehicle speed (m/s); set to speed_limit for free road
     //   cipo_distance : bumper-to-bumper gap (m); use 9999.0 for free road
-    double compute_acceleration(double kappa, double ego_v, bool has_cipo, double cipo_v, double cipo_distance);
+    // speed_cap [m/s] is an extra upper bound on the target speed (e.g. a look-ahead curve limit);
+    // the default leaves the behaviour unchanged.
+    double compute_acceleration(double kappa, double ego_v, bool has_cipo, double cipo_v, double cipo_distance,
+                                double speed_cap = 1e9);
 
 private:
     Config config_;

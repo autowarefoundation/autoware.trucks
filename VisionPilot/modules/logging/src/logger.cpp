@@ -119,6 +119,11 @@ void log_inference(const visionpilot::models::InferenceFrameResult& r) {
 	log_scalar("fusion/lateral/yaw_rad",     r.lateral.yaw_rad);      // yaw error
 	log_scalar("fusion/lateral/yaw_rate_rps", r.lateral.yaw_rate_rps); // yaw-error rate
 	log_scalar("fusion/lateral/curvature",   r.lateral.curvature);    // curvature
+	log_scalar("inference/source_stamp_s", r.source_stamp_s);
+	log_scalar("inference/image_dt_s", r.image_dt_s);
+	log_scalar("fusion/lateral/nearfield_trusted", r.lateral.nearfield_trusted ? 1 : 0);
+	log_scalar("fusion/lateral/history_used", r.lateral.history_used ? 1 : 0);
+	log_scalar("fusion/lateral/fit_rmse_m", r.lateral.fit_rmse_m);
 
 	// BEV coords of filtered path, sampled from y = ax^2 + bx + c in
 	// world/BEV frame (x = forward (m), y = lateral (m, left as +)).
@@ -136,6 +141,11 @@ void log_inference(const visionpilot::models::InferenceFrameResult& r) {
 			const float x = x0 + (x1 - x0) * (static_cast<float>(i) / (N - 1));
 			const float y = a * x * x + b * x + c;
 			strip.emplace_back(-y, -x);
+		}
+		if (!r.lateral.reference.empty()) {
+			strip.clear();
+			for (const auto& p : r.lateral.reference)
+				if (p.x_m>=0) strip.emplace_back(-p.y_m,-p.x_m);
 		}
 		g_rec->log("bev/filtered_path",
 				   rerun::LineStrips2D(rerun::components::LineStrip2D(strip))

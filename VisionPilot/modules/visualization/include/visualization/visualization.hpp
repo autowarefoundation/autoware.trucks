@@ -31,6 +31,7 @@ struct ProductionView {
     float path_x_min_m = 2.f;
     float path_x_max_m = 0.f;
     bool  path_valid   = false;
+    std::vector<visionpilot::PathPoint> reference;
 
     struct BBox {
         float x1 = 0.f, y1 = 0.f, x2 = 0.f, y2 = 0.f;
@@ -83,6 +84,14 @@ struct Config
     bool webrtc_on = false;
     int webrtc_port;
     bool show_window = true;   // false → LocalDisplay runs headless (no window)
+    // X11/desktop picture-in-picture. This is display-only: it consumes the
+    // production HUD frame after inference and control have completed.
+    bool pip_window = false;
+    int pip_width = 640;
+    int pip_height = 400;
+    int pip_x = 1256;  // 24 px inset on a 1920 px desktop
+    int pip_y = 24;
+    int pip_fps = 15;
 };
 
 void init_production_assets(const std::string& icons_dir = "");

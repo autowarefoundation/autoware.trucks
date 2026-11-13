@@ -3,6 +3,7 @@
 #include <string>
 #include <engine/onnx_engine.hpp>
 #include <models/inference.hpp>
+#include <planning/truck_safety.hpp>
 
 namespace vpe = visionpilot::engine;
 namespace vpm = visionpilot::models;
@@ -41,6 +42,13 @@ struct Config {
 
     double speed_limit;
     double L;
+    // IDM free-road acceleration scale [m/s^2]; <= 0 keeps the planner default.
+    double planner_free_road_accel_mps2 = 0.0;
+    // Look-ahead curve speed limit (0 lateral acceleration = off).
+    double planner_curve_lat_accel_mps2 = 0.0, planner_curve_min_m = 10.0, planner_curve_max_m = 35.0;
+    double planner_curve_decel_mps2 = 2.0, planner_curve_min_speed_mps = 3.0, planner_curve_lag_s = 0.6;
+
+    TruckSafetyConfig truck_safety;
 
     bool visualization_on = false;
     bool webrtc_on = false;

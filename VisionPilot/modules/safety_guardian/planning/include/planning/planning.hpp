@@ -4,16 +4,43 @@
 #include <utility>
 #include <vector>
 #include <common/types.hpp>
+#include <common/reference_path.hpp>
 #include <planning/longitudinal_planning.hpp>
 #include <planning/lateral_planning.hpp>
 
 class Planner {
 public:
-    Planner(double speed_limit, double Lf);
+    // free_road_accel_mps2 <= 0 keeps the IDM default (see LongitudinalPlanner::Config::a_free).
+    Planner(double speed_limit, double Lf, double free_road_accel_mps2 = 0.0);
+
+    // Look-ahead curve speed limit from the visible reference path. lat_accel_mps2 <= 0 disables it.
+    struct CurvePreview {
+        double lat_accel_mps2 = 0.0;   // v_curve = sqrt(lat_accel / kappa)
+        double min_m = 10.0, max_m = 35.0;   // evaluate curvature for path x in [min_m, max_m]
+        double decel_mps2 = 2.0;       // planned deceleration used to back the limit up to the ego
+        double min_speed_mps = 3.0;    // never ask for less than this
+        double lag_s = 0.6;            // image-to-brake latency, deducted from the braking distance
+    };
+    void set_curve_preview(const CurvePreview& preview) { curve_preview_ = preview; }
+    // Speed [m/s] the truck should be at or below now so that it can reach every upcoming curve's
+    // limit by planned braking. 1e9 when disabled, when the path is too short, or on a straight.
+    double curve_speed_cap(const std::vector<visionpilot::PathPoint>& reference, double ego_v) const;
+
+    // What the last compute_path_plan() used (read-only diagnostics; never feeds back into control).
+    struct PathPlanTrace {
+        bool valid = false;
+        double target_x_m = 0, target_y_m = 0, rear_x_m = 0, curvature = 0, delta_rad = 0;
+        double path_yaw_rad = 0;               // path heading at the target point
+        double clamp_unsaturated_delta_rad = 0; // delta before the steering-limit clamp
+    };
+    const PathPlanTrace& last_path_plan_trace() const { return trace_; }
 
     // Unified longitudinal + lateral plan.
     //
-    //   cte, epsi      : tracking errors (m, rad)
+    //   cte           : ego-minus-path lateral error (m), positive = ego left
+    //   epsi          : ego heading minus path heading (rad), CCW-positive
+    //                    Fusion reports path-minus-ego offsets; negate those
+    //                    at the call site before passing them to this API.
     //   kappa          : SIGNED (CCW-positive) road curvature at the ego now
     //                    (1/m).  This is the only road information required.
     //                    Sign matters: it must match the MPC's epsi convention
@@ -30,7 +57,8 @@ public:
     // look-ahead from current + previous samples alone.  Set KAPPA_RATE_GAIN to
     // 0 in planning.cpp for pure constant-curvature behaviour.
     //
-    // Returns { acceleration, [delta_0, delta_0, delta_1, ..., delta_{N-2}] }
+    // Returns { acceleration, [delta_0, delta_1, ..., delta_{N-2}] }.
+    // Steering is a road-wheel angle in radians, positive = left turn.
     Plan compute_plan(
         double cte,
         double epsi,
@@ -40,11 +68,20 @@ public:
         double cipo_v,
         double cipo_distance);
 
+    // Truck: track the sampled forward reference directly from the rear axle.
+    Plan compute_path_plan(const std::vector<visionpilot::PathPoint>& reference,
+                           double ego_v, double wheelbase_m, double rear_axle_offset_m,
+                           double observed_min_m, bool nearfield_trusted,
+                           bool has_cipo, double cipo_v, double cipo_distance,
+                           double steering_limit_rad);
+
 private:
     double L_;            // Front-axle to CoG (m)
 
     // LongitudinalPlanner::Config cfg_;
     LongitudinalPlanner         longitudinal_planner;
+    CurvePreview                curve_preview_;
+    PathPlanTrace               trace_;
     LateralPlanner              lateral_planner;
 
     // Curvature-rate estimation (current + previous kappa)

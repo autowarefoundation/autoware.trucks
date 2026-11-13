@@ -7,14 +7,15 @@ double dt = 0.05;
 LongitudinalPlanner::LongitudinalPlanner(const Config& config)
     : config_(config) {}
 
-double LongitudinalPlanner::compute_acceleration(double kappa, double ego_v, bool has_cipo, double cipo_v, double cipo_distance) {
+double LongitudinalPlanner::compute_acceleration(double kappa, double ego_v, bool has_cipo, double cipo_v, double cipo_distance,
+                                                  double speed_cap) {
 
     // Limit max speed based on road curvature
     double curv_v_max = std::sqrt(config_.mu * config_.g / std::abs(kappa));   // inf when kappa ~ 0, fine
-    double speed_limit = std::min(config_.speed_limit, curv_v_max);
+    double speed_limit = std::min({config_.speed_limit, curv_v_max, std::max(0.5, speed_cap)});
 
     // Closing speed — negative when ego is slower than lead (gap opening)
-    double delta_v = cipo_v; // cipo_v relative CIPO vehicle sppeed
+    double delta_v = ego_v-cipo_v; // Positive closing speed; API takes absolute lead speed.
 
     // Wrap the dynamic term in max(0, …).
     // Without this, when v < lead_v, delta_v < 0 making dynamic_term
@@ -33,5 +34,12 @@ double LongitudinalPlanner::compute_acceleration(double kappa, double ego_v, boo
     // Interaction term: only active when a real lead vehicle is present.
     double interaction_term  = has_cipo ? std::pow(s_star / s, 2.0) : 0.0;
 
-    return config_.a * (1.0 - free_road_term - interaction_term);
+    const double a_free = config_.a_free > 0.0 ? config_.a_free : config_.a;
+    const double free_weight = has_cipo ? std::clamp(1.0 - interaction_term, 0.0, 1.0) : 1.0;
+    const double a_eff = config_.a + (a_free - config_.a) * free_weight;
+    // The larger free-road scale only applies to acceleration. Slowing down (above the speed or
+    // curvature limit, or behind a lead vehicle) keeps the original strength `a`; otherwise a
+    // noisy lateral target would turn into a much harder brake request.
+    const double balance = 1.0 - free_road_term - interaction_term;
+    return (balance >= 0.0 ? a_eff : config_.a) * balance;
 }
