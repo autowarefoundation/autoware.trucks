@@ -1,9 +1,14 @@
 # Planar tractor / semi-trailer coupled dynamics (offline prototype)
 
 A stand-alone implementation using only the Python standard library. It does not depend on UE, CARLA, ROS, NumPy or SciPy.
-The entry points in this directory do not connect to any server.
+The offline entry points in this directory do not connect to any server. The model is reused by the neighbouring
+`native_coupling` module to compute the trailer forces in the main CARLA simulation; the coupling layer takes care of
+networking and physics feedback.
 
-**Status: a stand-alone offline model. The parameters are placeholders and are not calibrated to a real vehicle.**
+**Status (as of 2026-10-22): this directory is a stand-alone offline model; `native_coupling` uses its trailer forces
+inside CARLA. The parameters are still placeholders and are not calibrated to a real vehicle. The offline
+`placeholder_parameters.json` does not control the main scene; the main scene reads
+`real_params/vehicle_parameters_to_fill.json`.**
 
 ## Implemented physics
 
@@ -148,4 +153,5 @@ contact and collision handling. The native physics and an external model must no
 vehicle.
 
 The next stage should import confirmed geometry and mass parameters first, check the real vehicle's acceleration,
-braking and steering response, and only then do interface validation in an isolated environment.
+braking and steering response, and only then do interface validation in an isolated environment. The existing server code
+and its wheel-parameter write-back fix stay unchanged.
