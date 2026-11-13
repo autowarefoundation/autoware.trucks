@@ -159,6 +159,11 @@ Config load_vision_pilot_config()
         || !(cfg.planner_curve_min_speed_mps >= 0.5 && cfg.planner_curve_min_speed_mps <= 10.0)
         || !(cfg.planner_curve_lag_s >= 0.0 && cfg.planner_curve_lag_s <= 3.0))
         throw std::runtime_error("Invalid planner.curve_* settings");
+    cfg.planner_steer_predict_s = parse_double(optional(kv, "planner.steer_predict_s", "0.0"), "planner.steer_predict_s");
+    cfg.planner_steer_yaw_damping = parse_double(optional(kv, "planner.steer_yaw_damping", "0.0"), "planner.steer_yaw_damping");
+    if (!(cfg.planner_steer_predict_s >= 0.0 && cfg.planner_steer_predict_s <= 1.5)
+        || !(cfg.planner_steer_yaw_damping >= 0.0 && cfg.planner_steer_yaw_damping <= 1.0))
+        throw std::runtime_error("Invalid planner.steer_* settings (predict_s in [0,1.5], yaw_damping in [0,1])");
     if (kv.count("truck_safety.cte_threshold_m") || kv.count("truck_safety.epsi_threshold_rad"))
         throw std::runtime_error("Legacy truck safety config: use config/vision_pilot_carla_truck.conf");
     cfg.truck_safety.enabled = parse_bool(
