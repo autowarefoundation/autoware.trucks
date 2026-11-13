@@ -93,7 +93,8 @@ int main(int argc, char** argv)
         });
     Planner planner(cfg.speed_limit, cfg.L, cfg.planner_free_road_accel_mps2);
     planner.set_curve_preview({cfg.planner_curve_lat_accel_mps2, cfg.planner_curve_min_m, cfg.planner_curve_max_m,
-                               cfg.planner_curve_decel_mps2, cfg.planner_curve_min_speed_mps, cfg.planner_curve_lag_s});
+                               cfg.planner_curve_decel_mps2, cfg.planner_curve_min_speed_mps, cfg.planner_curve_lag_s,
+                               cfg.planner_curve_overspeed_gain, cfg.planner_curve_current_curvature});
     planner.set_steer_assist({cfg.planner_steer_predict_s, cfg.planner_steer_yaw_damping});
     TruckSafety truck_safety(cfg.truck_safety);
     auto last_safety_mode = TruckSafety::Mode::Stopped;
@@ -358,8 +359,8 @@ int main(int argc, char** argv)
                     r->lateral.path_x_min_m,r->lateral.path_x_max_m,
                     safety_input.reference_innovation_m,safety_input.reference_innovation_yaw_rad,
                     current_state.wheelbase_m,current_state.rear_axle_offset_m,plan.steering.front());
-                if (const double curve_cap=planner.curve_speed_cap(r->lateral.reference,ego_v); curve_cap<1e8)
-                    VP_INFO("[CurvePreview] cap=%.2fm/s ego=%.2fm/s",curve_cap,ego_v);
+                if (const double curve_cap=planner.curve_cap(r->lateral.reference,ego_v,current_state.yaw_rate_radps); curve_cap<1e8)
+                    VP_INFO("[CurvePreview] cap=%.2fm/s ego=%.2fm/s yaw_rate=%.3f",curve_cap,ego_v,current_state.yaw_rate_radps);
                 last_path_log=safety_input.now_s;
             }
 
@@ -380,7 +381,7 @@ int main(int argc, char** argv)
             if (reference_tracking)
                 vehicle_interface->write_control(plan.steering.front(),plan.acceleration,
                     std::min({cfg.speed_limit,decision.speed_cap_mps,
-                              planner.curve_speed_cap(r->lateral.reference,ego_v)}),source_stamp);
+                              planner.curve_cap(r->lateral.reference,ego_v,current_state.yaw_rate_radps)}),source_stamp);
             else {
                 if (cfg.truck_safety.enabled)
                     vehicle_interface->write_speed_cap(std::min(cfg.speed_limit,decision.speed_cap_mps));

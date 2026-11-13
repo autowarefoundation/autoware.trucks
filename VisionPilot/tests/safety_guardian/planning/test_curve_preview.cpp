@@ -77,6 +77,45 @@ int main()
         const double before = run(legacy, path(54.0, 14.0), 15.0), after = run(preview, path(54.0, 14.0), 15.0);
         check(after < before, "a nearby bend did not reduce the requested acceleration");
         check(run(preview, path(54.0, 14.0), 9.0) > -0.2, "already slow enough but still braking");
+        // 2026-11-05 junction: the bend has already left the preview window (straight path ahead) while the truck
+        // is turning at 0.116 rad/s at 8.6 m/s.  Preview alone asks for acceleration; the driven curvature does not.
+        {
+            Planner::CurvePreview cp; cp.lat_accel_mps2 = 0.6; cp.overspeed_gain_per_s = 1.5; cp.use_current_curvature = true;
+            Planner now(14.0, 4.411, 5.0), only_preview(14.0, 4.411, 5.0), off(14.0, 4.411, 5.0);
+            now.set_curve_preview(cp);
+            Planner::CurvePreview pv = cp; pv.overspeed_gain_per_s = 0.0; pv.use_current_curvature = false;
+            only_preview.set_curve_preview(pv);
+            const auto straight = path(0.0, 0.0);
+            const double expected = std::sqrt(0.6 / (0.116 / 8.6));
+            check(std::abs(now.current_curve_cap(0.116, 8.6) - expected) < 1e-9, "current-curvature cap value");
+            check(std::abs(now.current_curve_cap(-0.116, 8.6) - expected) < 1e-9, "left and right turns differ");
+            check(now.current_curve_cap(0.116, 8.6) > 6.3 && now.current_curve_cap(0.116, 8.6) < 7.0, "cap not ~6.7 m/s");
+            check(now.current_curve_cap(0.01, 11.0) > 1e8, "yaw-rate noise on a straight road capped the speed");
+            check(now.current_curve_cap(NAN, 8.6) > 1e8 && now.current_curve_cap(0.116, NAN) > 1e8, "non-finite input produced a cap");
+            check(off.current_curve_cap(0.116, 8.6) > 1e8, "disabled current-curvature cap is active");
+            check(now.current_curve_cap(0.3, 0.2) >= cp.min_speed_mps - 1e-9, "cap below the floor at low speed");
+            const auto accel = [&](Planner& p, double v, double yaw_rate) {
+                return p.compute_path_plan(straight, v, 4.411, 6.074, 8.0, true, false, 14.0, 9999.0, 0.2618,
+                                           visionpilot::Pose2D{}, yaw_rate).acceleration;
+            };
+            check(accel(only_preview, 8.6, 0.116) > 0.5, "preview-only case no longer reproduces the dropout");
+            check(accel(now, 8.6, 0.116) < -0.5, "driven curvature did not stop the acceleration into the bend");
+            check(accel(now, 8.6, 0.0) > 0.5, "straight driving at 8.6 m/s no longer accelerates");
+            // Overspeed response: 11.5 m/s against a 9.06 m/s cap asks for at least 1.5 * 2.44 of deceleration.
+            Planner gain(14.0, 4.411, 5.0), gentle(14.0, 4.411, 5.0);
+            Planner::CurvePreview g = cp; g.use_current_curvature = false; gain.set_curve_preview(g);
+            g.overspeed_gain_per_s = 0.0; gentle.set_curve_preview(g);
+            const auto bend = path(45.0, 14.0);
+            const auto run = [&](Planner& p) { return p.compute_path_plan(bend, 11.5, 4.411, 6.074, 8.0, true, false, 14.0, 9999.0, 0.2618).acceleration; };
+            const double cap_here = gain.curve_speed_cap(bend, 11.5);
+            check(cap_here < 11.5, "test bend does not cap the speed");
+            check(run(gain) <= -1.5 * (11.5 - cap_here) + 1e-9, "overspeed gain not applied");
+            check(run(gain) <= run(gentle) + 1e-9, "gain made the braking weaker");
+            // never harder than asked when under the cap
+            check(std::abs(gain.compute_path_plan(bend, 4.0, 4.411, 6.074, 8.0, true, false, 14.0, 9999.0, 0.2618).acceleration
+                           - gentle.compute_path_plan(bend, 4.0, 4.411, 6.074, 8.0, true, false, 14.0, 9999.0, 0.2618).acceleration) < 1e-9,
+                  "gain changed the acceleration below the cap");
+        }
         // Read-only steering trace: carries exactly the values the planner used and never alters the plan.
         {
             Planner a(16.0, 5.8, 5.0), b(16.0, 5.8, 5.0);
