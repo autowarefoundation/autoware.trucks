@@ -620,6 +620,51 @@ int main()
                 check(rejected, "Invalid limited_decel_mps2 accepted");
             }
         }
+        {
+            // Graded LIMITED cap: 7 m/s at the warning line falling to 3 m/s at the stop line; thresholds unchanged.
+            TruckSafetyConfig graded = Scenario::enabled_config();
+            graded.brake_mps2 = 6.0; graded.limited_decel_mps2 = 2.4; graded.stop_epsi_rad = 0.50;
+            graded.limited_warn_speed_mps = 7.0; graded.limited_stop_speed_mps = 3.0; graded.nearfield_speed_mps = 6.0;
+            auto cap_at = [&](double cte, double epsi, double v) {
+                Scenario s(graded); s.input.clearance_m = 100.; s.normal();
+                s.input.speed_mps = v; s.input.cte_m = cte; s.input.epsi_rad = epsi; s.tick();
+                return s;
+            };
+            { auto s = cap_at(0.85, 0.0, 11.0);
+              check(s.decision.mode == Mode::Limited, "Graded: warning did not limit");
+              check(std::abs(s.decision.speed_cap_mps - (7.0 - 4.0 * 0.05 / 0.6)) < 1e-9, "Graded: cap at cte 0.85");
+              check(std::abs(s.command().acceleration - 0.5 * (s.decision.speed_cap_mps - 11.0)) < 1e-9,
+                    "Graded: braking toward the cap"); }
+            { auto s = cap_at(1.1, 0.0, 9.0);
+              check(std::abs(s.decision.speed_cap_mps - 5.0) < 1e-9, "Graded: cap at cte midway");
+              check(std::abs(s.command().acceleration - (-2.0)) < 1e-9, "Graded: proportional braking toward 5 m/s"); }
+            { auto s = cap_at(0.5, 0.45, 9.0);   // epsi 0.45 is 0.833 of the way from 0.2 to 0.5
+              check(s.decision.mode == Mode::Limited, "Graded: epsi warning did not limit");
+              check(std::abs(s.decision.speed_cap_mps - (7.0 - 4.0 * (0.25 / 0.3))) < 1e-9, "Graded: epsi drives the cap"); }
+            { auto s = cap_at(1.39, 0.0, 6.0);
+              check(s.decision.mode == Mode::Limited && s.decision.speed_cap_mps < 3.1 && s.decision.speed_cap_mps >= 3.0,
+                    "Graded: cap reaches the stop-line value"); }
+            { auto s = cap_at(1.45, 0.0, 9.0);
+              check(s.decision.mode == Mode::Stopped && s.decision.speed_cap_mps == 0.0, "Graded: stop line unchanged"); }
+            { TruckSafetyConfig legacy = Scenario::enabled_config();
+              Scenario s(legacy); s.input.clearance_m = 100.; s.normal();
+              s.input.speed_mps = 9.; s.input.cte_m = 1.1; s.tick();
+              check(s.decision.speed_cap_mps == legacy.limited_speed_mps, "Graded off: legacy cap changed"); }
+            { Scenario s(graded); s.input.clearance_m = 100.; s.normal();
+              s.input.speed_mps = 9.; s.input.lane_error_trusted = false; s.tick();
+              check(s.decision.mode == Mode::Limited, "Nearfield: untrusted lane error did not limit");
+              check(std::string(s.decision.reason) == "nearfield_uncertain" && s.decision.speed_cap_mps == 6.0,
+                    "Nearfield: cap not 6 m/s"); }
+            for (auto edit : {+[](TruckSafetyConfig& c) { c.limited_stop_speed_mps = 8.0; },
+                              +[](TruckSafetyConfig& c) { c.limited_stop_speed_mps = 0.5; },
+                              +[](TruckSafetyConfig& c) { c.nearfield_speed_mps = 0.5; },
+                              +[](TruckSafetyConfig& c) { c.limited_warn_speed_mps = -1.0; }}) {
+                TruckSafetyConfig c = graded; edit(c);
+                bool rejected = false;
+                try { TruckSafety unused(c); } catch (const std::exception&) { rejected = true; }
+                check(rejected, "Invalid graded LIMITED speed accepted");
+            }
+        }
         std::cout << "Staged safety, path-loss and recovery scenarios passed\n";
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n'; return 1;
