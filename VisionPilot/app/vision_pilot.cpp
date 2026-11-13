@@ -273,7 +273,7 @@ int main(int argc, char** argv)
                                       "target_x,target_y,rear_x,curvature,delta,delta_unclamped,path_yaw_at_target,"
                                       "wheelbase,rear_offset,path_y_5,path_y_10,path_y_15,path_y_20,path_y_30,"
                                       "predict_dyaw,damping,kappa_ref,yaw_rate,"
-                                      "ref0_x,ref0_y,ref1_x,ref1_y,ref2_x,ref2_y\n", f);
+                                      "ref0_x,ref0_y,ref1_x,ref1_y,ref2_x,ref2_y,epsi_pair\n", f);
                     return f;
                 }();
                 if (steer_trace) {
@@ -283,14 +283,15 @@ int main(int argc, char** argv)
                     for (int k = 0; k < 5; ++k)
                         if (!visionpilot::path_at_x(r->lateral.reference, xs[k], py[k], unused_yaw)) py[k] = NAN;
                     std::fprintf(steer_trace, "%.3f,%.3f,%.3f,%.5f,%.3f,%.4f,%.5f,%d,%.2f,%.2f,%.3f,%.4f,%.3f,%.6f,%.5f,%.5f,%.5f,%.3f,%.3f,"
-                                 "%.4f,%.4f,%.4f,%.4f,%.4f,%.5f,%.5f,%.6f,%.5f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f\n",
+                                 "%.4f,%.4f,%.4f,%.4f,%.4f,%.5f,%.5f,%.6f,%.5f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.5f\n",
                                  source_stamp, current_state.pose.x_m, current_state.pose.y_m, current_state.pose.yaw_rad, ego_v,
                                  cte, epsi, tr.valid ? 1 : 0, (double)r->lateral.path_x_min_m, (double)r->lateral.path_x_max_m,
                                  tr.target_x_m, tr.target_y_m, tr.rear_x_m, tr.curvature, tr.delta_rad, tr.clamp_unsaturated_delta_rad,
                                  tr.path_yaw_rad, current_state.wheelbase_m, current_state.rear_axle_offset_m,
                                  py[0], py[1], py[2], py[3], py[4],
                                  tr.predict_dyaw_rad, tr.damping_rad, tr.kappa_ref, tr.yaw_rate_rps,
-                                 tr.ref_x0, tr.ref_y0, tr.ref_x1, tr.ref_y1, tr.ref_x2, tr.ref_y2);
+                                 tr.ref_x0, tr.ref_y0, tr.ref_x1, tr.ref_y1, tr.ref_x2, tr.ref_y2,
+                                 -(double)r->lateral.yaw_pair_rad);
                     std::fflush(steer_trace);
                 }
             }

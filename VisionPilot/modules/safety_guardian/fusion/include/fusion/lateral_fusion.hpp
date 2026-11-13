@@ -36,6 +36,7 @@ struct LateralFusionEstimate {
     const char* path_reason  = "model_invalid";
     float raw_cte_m          = 0.f;   // path offset at closest observed waypoint
     float raw_yaw_rad        = 0.f;   // path heading at closest observed waypoint
+    float yaw_pair_rad       = 0.f;   // adjacent-pair heading at x=0 (the pre-chord value; diagnostics only)
     float raw_path_curvature = 0.f;   // κ sampled along fitted path (median)
     float raw_ad_curvature   = 0.f;   // curvature_raw from AutoDrive (scaled)
     int   path_inliers       = 0;     // RANSAC inlier count
