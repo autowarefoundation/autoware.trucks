@@ -155,6 +155,24 @@ double Planner::curve_speed_cap(const std::vector<visionpilot::PathPoint>& refer
     return cap;
 }
 
+double Planner::current_curve_cap(double yaw_rate_rps, double ego_v) const
+{
+    constexpr double kNone = 1e9;
+    constexpr double kMinCurvature = 0.004;   // 1/m, below this (R > 250 m) the driven curvature is ignored
+    constexpr double kMaxYawRate = 0.5;       // rad/s, ignore implausible readings
+    const CurvePreview& c = curve_preview_;
+    if (!c.use_current_curvature || !(c.lat_accel_mps2 > 0.0)
+        || !std::isfinite(yaw_rate_rps) || !std::isfinite(ego_v)) return kNone;
+    const double kappa = std::min(std::abs(yaw_rate_rps), kMaxYawRate) / std::max(ego_v, 1.0);
+    if (!(kappa >= kMinCurvature)) return kNone;
+    return std::max(c.min_speed_mps, std::sqrt(c.lat_accel_mps2 / kappa));
+}
+
+double Planner::curve_cap(const std::vector<visionpilot::PathPoint>& reference, double ego_v, double yaw_rate_rps) const
+{
+    return std::min(curve_speed_cap(reference, ego_v), current_curve_cap(yaw_rate_rps, ego_v));
+}
+
 namespace {
 constexpr double kMaxPredictYawRate = 0.5;   // rad/s, ignore implausible readings
 constexpr double kDampingSkipM = 2.0;        // ignore the first metres of the path (irregular start)
@@ -259,7 +277,10 @@ Plan Planner::compute_path_plan(const std::vector<visionpilot::PathPoint>& refer
         trace_.ref_x1 = ref[1].x_m; trace_.ref_y1 = ref[1].y_m;
         trace_.ref_x2 = ref[2].x_m; trace_.ref_y2 = ref[2].y_m;
     }
-    const double acceleration=longitudinal_planner.compute_acceleration(
-        curvature,ego_v,has_cipo,cipo_v,cipo_distance,curve_speed_cap(reference,ego_v));
+    const double curve_limit=curve_cap(reference,ego_v,std::isfinite(yaw_rate_rps) ? yaw_rate_rps : 0.0);
+    double acceleration=longitudinal_planner.compute_acceleration(
+        curvature,ego_v,has_cipo,cipo_v,cipo_distance,curve_limit);
+    if (curve_preview_.overspeed_gain_per_s>0.0 && curve_limit<1e8 && ego_v>curve_limit)
+        acceleration=std::min(acceleration,-curve_preview_.overspeed_gain_per_s*(ego_v-curve_limit));
     return {acceleration,{delta,delta},{}};
 }

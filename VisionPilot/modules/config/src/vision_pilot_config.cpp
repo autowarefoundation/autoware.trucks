@@ -159,6 +159,12 @@ Config load_vision_pilot_config()
         || !(cfg.planner_curve_min_speed_mps >= 0.5 && cfg.planner_curve_min_speed_mps <= 10.0)
         || !(cfg.planner_curve_lag_s >= 0.0 && cfg.planner_curve_lag_s <= 3.0))
         throw std::runtime_error("Invalid planner.curve_* settings");
+    cfg.planner_curve_overspeed_gain = parse_double(
+        optional(kv, "planner.curve_overspeed_gain", "0.0"), "planner.curve_overspeed_gain");
+    cfg.planner_curve_current_curvature = parse_bool(
+        optional(kv, "planner.curve_current_curvature", "false"), "planner.curve_current_curvature");
+    if (!(cfg.planner_curve_overspeed_gain >= 0.0 && cfg.planner_curve_overspeed_gain <= 5.0))
+        throw std::runtime_error("planner.curve_overspeed_gain must be within [0, 5]");
     cfg.planner_steer_predict_s = parse_double(optional(kv, "planner.steer_predict_s", "0.0"), "planner.steer_predict_s");
     cfg.planner_steer_yaw_damping = parse_double(optional(kv, "planner.steer_yaw_damping", "0.0"), "planner.steer_yaw_damping");
     if (!(cfg.planner_steer_predict_s >= 0.0 && cfg.planner_steer_predict_s <= 1.5)

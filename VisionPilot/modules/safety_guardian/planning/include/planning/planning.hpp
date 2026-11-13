@@ -20,11 +20,21 @@ public:
         double decel_mps2 = 2.0;       // planned deceleration used to back the limit up to the ego
         double min_speed_mps = 3.0;    // never ask for less than this
         double lag_s = 0.6;            // image-to-brake latency, deducted from the braking distance
+        // Slowing toward the cap: request at least overspeed_gain_per_s * (v - cap) of deceleration (0 = IDM only).
+        double overspeed_gain_per_s = 0.0;
+        // Also cap by the curvature the truck is actually driving (yaw rate / speed), so a bend that has left the
+        // preview window (or is closer than it can see) still limits the speed.
+        bool use_current_curvature = false;
     };
     void set_curve_preview(const CurvePreview& preview) { curve_preview_ = preview; }
     // Speed [m/s] the truck should be at or below now so that it can reach every upcoming curve's
     // limit by planned braking. 1e9 when disabled, when the path is too short, or on a straight.
     double curve_speed_cap(const std::vector<visionpilot::PathPoint>& reference, double ego_v) const;
+    // Speed implied by the curvature being driven right now (same lateral acceleration); 1e9 when disabled,
+    // when the curvature is below ~1/250 m, or on non-finite input.
+    double current_curve_cap(double yaw_rate_rps, double ego_v) const;
+    // min(preview cap, current-curvature cap): what the planner and the Bridge speed cap should use.
+    double curve_cap(const std::vector<visionpilot::PathPoint>& reference, double ego_v, double yaw_rate_rps) const;
 
     // Lateral assist for the delayed, lagging truck response. Both 0 (default) = plain pure pursuit.
     //   predict_s   : advance the ego pose by this long (constant speed and yaw rate, rear-axle bicycle)
