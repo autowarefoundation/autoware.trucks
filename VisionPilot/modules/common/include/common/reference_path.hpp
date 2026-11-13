@@ -55,4 +55,24 @@ inline bool path_at_x(const std::vector<PathPoint>& points, double x, double& y,
     return std::isfinite(y) && std::isfinite(yaw);
 }
 
+// Heading from a chord around x: atan2(y(x+h) - y(x-h), 2h), using the interpolated y only.  path_at_x()'s own
+// yaw is the angle of the two neighbouring samples, which blows up when two samples are very close in x and
+// differ a little in y (a fused path mixes history and new points near x = 0).  A chord of a few metres does not.
+// Tries h, h/2, h/4, then a one-sided chord [x, x+h], and leaves `yaw` untouched when none is available.
+inline bool path_heading_chord(const std::vector<PathPoint>& points, double x, double& yaw, double half = 2.0)
+{
+    double ya, yb, unused;
+    for (double h = half; h >= 0.25*half - 1e-12; h *= 0.5) {
+        if (path_at_x(points, x - h, ya, unused) && path_at_x(points, x + h, yb, unused)) {
+            const double value = std::atan2(yb - ya, 2.0*h);
+            if (std::isfinite(value)) { yaw = value; return true; }
+        }
+    }
+    if (path_at_x(points, x, ya, unused) && path_at_x(points, x + half, yb, unused)) {
+        const double value = std::atan2(yb - ya, half);
+        if (std::isfinite(value)) { yaw = value; return true; }
+    }
+    return false;
+}
+
 } // namespace visionpilot

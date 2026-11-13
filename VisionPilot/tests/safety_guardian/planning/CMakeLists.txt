@@ -8,6 +8,10 @@ add_executable(test_reference_path test_reference_path.cpp)
 target_link_libraries(test_reference_path PRIVATE planning fusion ${OpenCV_LIBS})
 add_test(NAME reference_path COMMAND test_reference_path)
 
+add_executable(test_heading_chord test_heading_chord.cpp)
+target_link_libraries(test_heading_chord PRIVATE planning fusion ${OpenCV_LIBS})
+add_test(NAME heading_chord COMMAND test_heading_chord)
+
 add_executable(test_path_consensus test_path_consensus.cpp)
 target_link_libraries(test_path_consensus PRIVATE fusion ${OpenCV_LIBS})
 add_test(NAME path_consensus COMMAND test_path_consensus

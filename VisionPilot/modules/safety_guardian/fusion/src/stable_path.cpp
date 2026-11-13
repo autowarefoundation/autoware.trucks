@@ -120,10 +120,14 @@ void extract_geometry(LateralFusionEstimate& out)
 {
     double y=0, yaw=0, raw_y=0, raw_yaw=0;
     if (!visionpilot::path_at_x(out.reference,0,y,yaw)) return;
+    const double pair_yaw=yaw;                       // two-sample heading: kept for diagnostics only
+    visionpilot::path_heading_chord(out.reference,0,yaw);
     if (!visionpilot::path_at_x(out.raw_reference,0,raw_y,raw_yaw)) {
         raw_y=y; raw_yaw=yaw;
+    } else {
+        visionpilot::path_heading_chord(out.raw_reference,0,raw_yaw);
     }
-    out.cte_m=y; out.yaw_rad=yaw;
+    out.cte_m=y; out.yaw_rad=yaw; out.yaw_pair_rad=pair_yaw;
     out.raw_cte_m=raw_y; out.raw_yaw_rad=raw_yaw;
     double ym,y0,yp,unused;
     if (visionpilot::path_at_x(out.reference,5,ym,unused)
