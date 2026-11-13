@@ -14,7 +14,7 @@
     "moi": 2.75,
     "final_ratio": 2.69,
     "gear_switch_time": 0.05,
-    "clutch_strength": 20.0,
+    "clutch_strength": 150.0,
     "use_gear_autobox": true,
     "use_sweep_wheel_collision": true,
     "_comment": "Tractor physics override. The powertrain values (torque curve, gear ratios, final ratio, shift time, wheel radius, brake torque) follow the reference parameter mapping; the tyre, drag and centre-of-mass values are not calibrated to a real vehicle. The centre of mass is an offset from the blueprint baseline. The trailer is configured separately by trailer_dynamics (external parameters).",
@@ -93,7 +93,7 @@
   {"ratio": 1.291, "down_ratio": 0.362, "up_ratio": 0.485},
   {"ratio": 1.000, "down_ratio": 0.336, "up_ratio": 1.000}
     ],
-    "_powertrain_trial_note": "Torque curve 600-2500 rpm (about 3361 N*m at 1400 rpm), 8 forward ratios 5.895 ... 1.0 and final ratio 2.69, following the reference parameter mapping (reference physical gears 5-12 are CARLA gears 1-8).",
+    "_powertrain_trial_note": "Torque curve 600-2500 rpm (about 3361 N*m at 1400 rpm), 8 forward ratios 5.895 ... 1.0 and final ratio 2.69, following the reference parameter mapping (reference physical gears 5-12 are CARLA gears 1-8). The gear is chosen by the Bridge's gear_schedule (reference output-shaft-rpm table) and sent with manual_gear_shift; the up/down ratios in forward_gears are not used for that.",
     "_torque_curve_example": [
       [
         0,
@@ -238,6 +238,11 @@
     "_note": "Placeholder look assembled from unit primitives, driven directly by the existing planar dynamics; no physics, no collision, and it does not represent a real vehicle size. The dimensions are of the body only, without the tractor. Camera frames use the predicted pose and the error is logged every frame; 0.12 m is the display-audit bound and must not be used for physics or safety decisions. Exceeding it only logs a warning; the Bridge aborts on a large error (0.5 m), a sustained error or NaN."
   },
   "safety_ray_distance_m": 100.0,
+  "gear_schedule": {
+    "enabled": true,
+    "min_dwell_s": 0.4,
+    "_note": "2026-11-05: gear chosen from the reference shift table on output-shaft rpm (reference parameter mapping to CARLA; the document is not included in this repository), sent as manual_gear_shift. CARLA's autobox shifts on engine speed and reaches gear 8 below 5 m/s. Set enabled=false for the old behaviour; rebuild/restart the Bridge."
+  },
   "safety_corridor": {
     "_note": "2026-11-02: ray hits are counted only inside the corridor of the lane the vehicle is currently in (CARLA map lane centre line, not VisionPilot's perceived path). Hits within the close range (close_margin + v*close_reaction + v^2/(2*decel)) always count, so that a vehicle that leaves its lane does not drive into a wall. decel_mps2 must stay consistent with truck_safety.brake_capability_mps2 in the VisionPilot conf. This is a simulation guard, not a real-vehicle design. Set enabled to false to turn it off.",
     "enabled": true,

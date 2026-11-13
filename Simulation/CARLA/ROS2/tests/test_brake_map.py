@@ -6,6 +6,7 @@ sys.modules["std_msgs.msg"].Float64MultiArray = object
 sys.modules["std_msgs.msg"].String = object
 pkg = types.ModuleType("pkg"); pkg.__path__ = []; sys.modules["pkg"] = pkg
 tt = types.ModuleType("pkg.truck_telemetry"); tt.SynchronousTruckSampler = object; sys.modules["pkg.truck_telemetry"] = tt
+gsm = types.ModuleType("pkg.gear_schedule"); gsm.GearSchedule = object; sys.modules["pkg.gear_schedule"] = gsm
 spec = importlib.util.spec_from_file_location("pkg.sts", sys.argv.pop(1)); m = importlib.util.module_from_spec(spec)
 sys.modules["pkg.sts"] = m; spec.loader.exec_module(m)
 
