@@ -469,13 +469,15 @@ def main(args):
             from rclpy.signals import SignalHandlerOptions
             from carla_vehicle_speed_publisher.synchronous_truck_safety import SynchronousTruckSafetyPublisher
             from carla_vehicle_speed_publisher.truck_telemetry import CorridorConfig
+            from carla_vehicle_speed_publisher.gear_schedule import GearSchedule
             # Keep this scene's KeyboardInterrupt/cleanup behavior. ROS only
             # publishes here; it does not own the loop or its signal handlers.
             rclpy.init(args=[], signal_handler_options=SignalHandlerOptions.NO)
             safety_ros = rclpy
             safety_node = SynchronousTruckSafetyPublisher(
                 world, vehicle, distance_m=config.get('safety_ray_distance_m',20.0),
-                corridor=CorridorConfig.from_json(config.get('safety_corridor')))
+                corridor=CorridorConfig.from_json(config.get('safety_corridor')),
+                gear_schedule=GearSchedule.from_json(config.get('gear_schedule')))
 
         following = config.get("npc_following", {})
         npc_guard = (NpcFollowingGuard(client, traffic_manager, vehicle, following)

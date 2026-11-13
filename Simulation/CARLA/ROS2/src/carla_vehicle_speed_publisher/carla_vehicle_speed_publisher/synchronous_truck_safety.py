@@ -9,6 +9,7 @@ import carla
 from rclpy.node import Node
 from std_msgs.msg import Float64MultiArray, String
 
+from .gear_schedule import GearSchedule
 from .truck_telemetry import SynchronousTruckSampler
 
 TRUCK_COMMAND_HOLD_TIMEOUT_S = 2.0
@@ -40,7 +41,7 @@ TRACE_DIR = os.environ.get(
 
 
 class SynchronousTruckSafetyPublisher(Node):
-    def __init__(self, world, hero, distance_m=20.0, corridor=None):
+    def __init__(self, world, hero, distance_m=20.0, corridor=None, gear_schedule=None):
         super().__init__('carla_synchronous_truck_safety')
         self.status_pub = self.create_publisher(Float64MultiArray, '/vehicle/truck_safety', 1)
         self.collision_pub = self.create_publisher(String, '/vehicle/collision_event', 10)
@@ -50,6 +51,10 @@ class SynchronousTruckSafetyPublisher(Node):
         self.geometry = None
         self.sampler = SynchronousTruckSampler(world, hero, distance_m=distance_m, corridor=corridor)
         self.last_corridor_log = -1.0
+        self.gear_schedule = gear_schedule
+        if gear_schedule is not None:
+            gear_schedule.on_shift = self._log_shift
+            self.get_logger().info('Reference gear schedule ON (min dwell %.2f s); CARLA autobox bypassed' % gear_schedule.min_dwell_s)
         if corridor is not None and corridor.enabled:
             self.get_logger().info('Truck ray corridor filter ON: %s' % (corridor,))
         self.last_warning = -1.0
@@ -79,6 +84,22 @@ class SynchronousTruckSafetyPublisher(Node):
         except OSError:
             self.trace_file = None
         self.get_logger().info('Truck safety: synchronized with tick owner; self filtering enabled')
+
+    def _log_shift(self, old, new, speed_mps, output_rpm, throttle):
+        self.get_logger().info('[GearSchedule] %d->%d v=%.2f m/s output=%.0f rpm throttle=%.2f'
+                               % (old, new, speed_mps, output_rpm, throttle))
+
+    def _forward_speed(self):
+        velocity = self.hero.get_velocity()
+        forward = self.hero.get_transform().get_forward_vector()
+        return velocity.x * forward.x + velocity.y * forward.y + velocity.z * forward.z
+
+    def _select_gear(self, control, dt_s, speed):
+        """Reference shift table on the output-shaft speed, sent as a manual gear (the autobox shifts on engine speed)."""
+        if self.gear_schedule is None:
+            return
+        control.manual_gear_shift = True
+        control.gear = self.gear_schedule.update(dt_s, speed, control.throttle, control.brake)
 
     def _read_control(self):
         try:
@@ -116,14 +137,15 @@ class SynchronousTruckSafetyPublisher(Node):
     def apply_control_before_tick(self, dt_s):
         """Apply a validated request for a bounded time in the sole tick owner."""
         stale = time.monotonic() - self.command_wall > TRUCK_COMMAND_HOLD_TIMEOUT_S
-        # Automatic gearbox: leave manual_gear_shift off so CARLA's autobox
-        # (use_gear_autobox + forward_gears) selects the gear.
+        # Gear: with a gear_schedule the reference shift table picks it (manual_gear_shift); without one,
+        # CARLA's autobox (use_gear_autobox + forward_gears) selects the gear.
         control = carla.VehicleControl()
         pre_write = self._read_control()
         wall = time.time()
         age = time.monotonic() - self.command_wall
         if stale or self.command is None:
             control.brake = 1.0
+            self._select_gear(control, dt_s, self._forward_speed())
             self.hero.apply_control(control)
             self.pending_trace = (
                 '%.4f' % wall, 'stale' if self.command is not None else 'nocmd',
@@ -157,6 +179,7 @@ class SynchronousTruckSafetyPublisher(Node):
             control.throttle = min(MAX_THROTTLE, 0.2 * speed_error)
             branch = 'throttle'
         control.steer = -steer / max_steer
+        self._select_gear(control, dt_s, speed)
         self.hero.apply_control(control)
         self.pending_trace = (
             '%.4f' % wall, branch, int(self.last_sequence), '%.3f' % age,

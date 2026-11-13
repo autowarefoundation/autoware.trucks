@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock, mock_open, patch
+from unittest.mock import ANY, Mock, mock_open, patch
 
 import rclpy
 from carla_vehicle_speed_publisher import synchronous_truck_safety
@@ -17,7 +17,7 @@ scene = importlib.util.module_from_spec(SPEC); SPEC.loader.exec_module(scene)
 
 
 class TickOwnerSceneTest(unittest.TestCase):
-    def run_scene(self, profile, distance_m=20.0, corridor_json=None, expect_corridor=None):
+    def run_scene(self, profile, distance_m=20.0, corridor_json=None, expect_corridor=None, gear_json=None):
         order = []
         frames = iter((100, 101))
         world = Mock(); vehicle = Mock(); publisher = Mock()
@@ -42,7 +42,8 @@ class TickOwnerSceneTest(unittest.TestCase):
              patch.object(scene, '_follow_vehicle'), \
              patch.object(scene.signal, 'signal'), patch.object(scene.time, 'sleep'), \
              patch('builtins.open', mock_open(read_data=json.dumps({'safety_ray_distance_m':distance_m,
-                                                                   **({'safety_corridor': corridor_json} if corridor_json is not None else {})}))), patch('builtins.print'), \
+                                                                   **({'safety_corridor': corridor_json} if corridor_json is not None else {}),
+                                                                   **({'gear_schedule': gear_json} if gear_json is not None else {})}))), patch('builtins.print'), \
              patch.object(rclpy, 'init') as ros_init, \
              patch.object(rclpy, 'shutdown'), patch.object(rclpy, 'ok', return_value=True), \
              patch.object(rclpy, 'spin_once'), \
@@ -50,7 +51,9 @@ class TickOwnerSceneTest(unittest.TestCase):
                           return_value=publisher) as factory:
             scene.main(args)
             if profile == 'truck':
-                factory.assert_called_once_with(world, vehicle, distance_m=distance_m, corridor=expect_corridor)
+                factory.assert_called_once_with(world, vehicle, distance_m=distance_m, corridor=expect_corridor,
+                                                gear_schedule=ANY)
+                gear_schedule = factory.call_args.kwargs['gear_schedule']
                 self.assertEqual(order, [('tick',100),('sample',100),('tick',101),('sample',101)])
                 ros_init.assert_called_once()
                 publisher.destroy_node.assert_called_once()
@@ -59,6 +62,7 @@ class TickOwnerSceneTest(unittest.TestCase):
                 ros_init.assert_not_called()
                 self.assertEqual(order, [('tick',100),('tick',101)])
             vehicle.destroy.assert_called_once()
+            return gear_schedule if profile == 'truck' else None
 
     def test_truck_samples_only_between_ticks_and_cleans_up(self):
         self.run_scene('truck')
@@ -73,6 +77,17 @@ class TickOwnerSceneTest(unittest.TestCase):
         from carla_vehicle_speed_publisher.truck_telemetry import CorridorConfig
         self.run_scene('truck', 100., {'enabled': True, 'decel_mps2': 6.0},
                        CorridorConfig(enabled=True, decel_mps2=6.0))
+
+    def test_gear_schedule_is_passed_only_when_enabled(self):
+        self.assertIsNone(self.run_scene('truck'))
+        self.assertIsNone(self.run_scene('truck', gear_json={'enabled': False}))
+        gear = self.run_scene('truck', gear_json={'enabled': True, 'min_dwell_s': 0.7})
+        self.assertIsNotNone(gear)
+        self.assertEqual(gear.min_dwell_s, 0.7)
+
+    def test_invalid_gear_schedule_stops_the_scene_before_driving(self):
+        with self.assertRaises(ValueError):
+            self.run_scene('truck', gear_json={'enabled': True, 'min_dwel_s': 0.7})
 
     def test_invalid_corridor_configuration_stops_the_scene_before_driving(self):
         with self.assertRaises(ValueError):
