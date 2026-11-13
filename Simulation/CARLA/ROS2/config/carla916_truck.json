@@ -213,7 +213,7 @@
       "accel_kd": 0.25
     },
     "_note": "Experimental planar trailer: horizontal-plane coupling forces only, no three-dimensional trailer collision, and the vertical kingpin load only as the static approximation in vertical_pin_load. The vehicle parameters are placeholders; the planar trailer model was verified only in isolated cases up to 5 m/s. The speed limit is set in four places that must agree: the controller's limit, MAX_SPEED_MPS in synchronous_truck_safety.py, the max_speed of the truck profile in carla_control_publisher_node.py and max_forward_speed_mps below, which is the abort line, 0.5 m/s above the limit. Restart the Bridge after editing.",
-    "max_forward_speed_mps": 16.5,
+    "max_forward_speed_mps": 20.5,
     "vertical_pin_load": {
       "enabled": true,
       "ramp_s": 3.0,

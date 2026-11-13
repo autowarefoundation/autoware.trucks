@@ -1,0 +1,335 @@
+{
+  "type": "vehicle.carlamotors.european_hgv",
+  "id": "hero",
+  "physics": {
+    "mass": 7000.0,
+    "center_of_mass": {
+      "x": 0.8,
+      "y": 0.0,
+      "z": -1.2
+    },
+    "drag_coefficient": 0.7,
+    "max_rpm": 2500.0,
+    "moi": 2.75,
+    "final_ratio": 2.69,
+    "gear_switch_time": 0.05,
+    "clutch_strength": 150.0,
+    "use_gear_autobox": true,
+    "use_sweep_wheel_collision": true,
+    "_torque_curve_note": "Format [[rpm, N*m], ...]; rpm must be increasing and the last rpm should equal max_rpm. Keys that start with '_' are ignored and are only comments.",
+    "_forward_gears_example": [
+      {
+        "ratio": 12.65,
+        "down_ratio": 0.0,
+        "up_ratio": 0.85
+      },
+      {
+        "ratio": 9.54,
+        "down_ratio": 0.45,
+        "up_ratio": 0.85
+      }
+    ],
+    "_forward_gears_note": "Each gear has ratio/down_ratio/up_ratio. The ratios decrease from gear 1 upwards and down_ratio < up_ratio. After an upshift the rpm fraction up*r_next/r_this must be higher than the next gear's down_ratio, otherwise the validation rejects the table (it would shift back and forth).",
+    "_steering_curve_example": [
+      [
+        0,
+        1.0
+      ],
+      [
+        20,
+        0.9
+      ],
+      [
+        60,
+        0.8
+      ]
+    ],
+    "_steering_curve_note": "[[speed, maximum steering ratio], ...]; the ratio is in (0,1]. The CARLA documentation does not state the unit of the speed axis, so it must be confirmed by experiment before it is changed.",
+    "_wheels_by_index_note": "Per-wheel override. The key is the wheel index (front axle 0/1; on this vehicle 4/5 is the first rear axle and 2/3 the second rear axle). Priority: wheels < front_wheels < wheels_by_index. radius is in centimetres.",
+    "wheels": {
+      "tire_friction": 3.5,
+      "long_stiff_value": 3000.0,
+      "lat_stiff_value": 20.0,
+      "lat_stiff_max_load": 5.0,
+      "radius": 52.175,
+      "max_brake_torque": 20000.0,
+      "max_handbrake_torque": 3000.0
+    },
+    "front_wheels": {
+      "max_steer_angle": 15.0
+    },
+    "_center_of_mass_note": "COMNudge, not the final centre-of-mass coordinates. The blueprint offset is restored to avoid the old +1.2 offset, which produced an actual COM about 3.07 m off. The real COM is measured at start-up. Placeholder configuration, needs calibration on a real vehicle.",
+    "torque_curve": [
+      [
+        600,
+        3221.1
+      ],
+      [
+        700,
+        3261.5
+      ],
+      [
+        800,
+        3301.9
+      ],
+      [
+        900,
+        3332.2
+      ],
+      [
+        1000,
+        3317.2
+      ],
+      [
+        1100,
+        3323.4
+      ],
+      [
+        1200,
+        3336.5
+      ],
+      [
+        1300,
+        3349.5
+      ],
+      [
+        1400,
+        3360.9
+      ],
+      [
+        1500,
+        3353.3
+      ],
+      [
+        1600,
+        3304.0
+      ],
+      [
+        1700,
+        3243.1
+      ],
+      [
+        1800,
+        3186.2
+      ],
+      [
+        1900,
+        3137.1
+      ],
+      [
+        2000,
+        3069.2
+      ],
+      [
+        2100,
+        2977.7
+      ],
+      [
+        2200,
+        2881.6
+      ],
+      [
+        2300,
+        2787.5
+      ],
+      [
+        2400,
+        2686.7
+      ],
+      [
+        2500,
+        2594.6
+      ]
+    ],
+    "forward_gears": [
+      {
+        "ratio": 5.895,
+        "down_ratio": 0.0,
+        "up_ratio": 0.566
+      },
+      {
+        "ratio": 4.565,
+        "down_ratio": 0.329,
+        "up_ratio": 0.438
+      },
+      {
+        "ratio": 3.655,
+        "down_ratio": 0.322,
+        "up_ratio": 0.497
+      },
+      {
+        "ratio": 2.831,
+        "down_ratio": 0.351,
+        "up_ratio": 0.464
+      },
+      {
+        "ratio": 2.174,
+        "down_ratio": 0.304,
+        "up_ratio": 0.47
+      },
+      {
+        "ratio": 1.684,
+        "down_ratio": 0.32,
+        "up_ratio": 0.492
+      },
+      {
+        "ratio": 1.291,
+        "down_ratio": 0.362,
+        "up_ratio": 0.485
+      },
+      {
+        "ratio": 1.0,
+        "down_ratio": 0.336,
+        "up_ratio": 1.0
+      }
+    ],
+    "_powertrain_trial_note": "Torque curve 600-2500 rpm (about 3361 N*m at 1400 rpm), 8 forward ratios 5.895 ... 1.0 and final ratio 2.69, following the reference parameter mapping (reference physical gears 5-12 are CARLA gears 1-8). The gear is chosen by the Bridge's gear_schedule (reference output-shaft-rpm table) and sent with manual_gear_shift; the up/down ratios in forward_gears are not used for that.",
+    "_torque_curve_example": [
+      [
+        0,
+        1500
+      ],
+      [
+        600,
+        1800
+      ],
+      [
+        1000,
+        2300
+      ],
+      [
+        1200,
+        2300
+      ],
+      [
+        1400,
+        2200
+      ],
+      [
+        1700,
+        1900
+      ],
+      [
+        1900,
+        1700
+      ],
+      [
+        2100,
+        1400
+      ]
+    ]
+  },
+  "sensors": [
+    {
+      "type": "sensor.camera.rgb",
+      "id": "main_cam",
+      "spawn_point": {
+        "x": 4.25,
+        "y": 0.0,
+        "z": 1.65,
+        "roll": 0.0,
+        "pitch": 1.0,
+        "yaw": 0.0
+      },
+      "attributes": {
+        "image_size_x": 1920,
+        "image_size_y": 960,
+        "fov": 45,
+        "sensor_tick": 0.0
+      }
+    },
+    {
+      "type": "sensor.other.imu",
+      "id": "imu",
+      "spawn_point": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "roll": 0.0,
+        "pitch": 0.0,
+        "yaw": 0.0
+      },
+      "attributes": {
+        "sensor_tick": 0.1
+      }
+    }
+  ],
+  "npc_following": {
+    "guard_enabled": false,
+    "max_speed_mps": 3.0,
+    "distance_m": 12.0,
+    "spawn_exclusion_radius_m": 20.0,
+    "auto_lane_change": false,
+    "min_gap_m": 4.0,
+    "reaction_s": 1.0,
+    "brake_mps2": 3.0,
+    "time_headway_s": 2.0,
+    "lateral_margin_m": 0.5,
+    "prediction_s": 1.5,
+    "release_gap_m": 6.0,
+    "release_hold_s": 1.0,
+    "seed": 42
+  },
+  "npc_vehicles": [],
+  "trailer_dynamics": {
+    "enabled": true,
+    "module_root": "../../../../trailer_work",
+    "parameters_file": "../../../../trailer_work/real_params/vehicle_parameters_to_fill.json",
+    "tractor_geometry_frame": "actor",
+    "output_directory": "../../../../trailer_work/native_coupling/runtime_logs",
+    "manual_first_gear": false,
+    "controller_gains_per_second": {
+      "speed_kp": 0.5,
+      "speed_ki": 0.0,
+      "speed_kd": 1.0,
+      "accel_kp": 2.0,
+      "accel_ki": 0.0,
+      "accel_kd": 0.25
+    },
+    "_note": "Experimental planar trailer: horizontal-plane coupling forces only, no three-dimensional trailer collision, and the vertical kingpin load only as the static approximation in vertical_pin_load. The vehicle parameters are placeholders; the planar trailer model was verified only in isolated cases up to 5 m/s. The speed limit is set in four places that must agree: the controller's limit, MAX_SPEED_MPS in synchronous_truck_safety.py, the max_speed of the truck profile in carla_control_publisher_node.py and max_forward_speed_mps below, which is the abort line, 0.5 m/s above the limit. Restart the Bridge after editing.",
+    "max_forward_speed_mps": 20.5,
+    "vertical_pin_load": {
+      "enabled": true,
+      "ramp_s": 3.0,
+      "settle_s": 2.0,
+      "max_pitch_deg": 5.0,
+      "static_check": true,
+      "_note": "2026-11-05: held kingpin vertical load on the native tractor (see trailer_work/native_coupling/pin_load.py). Approximate: static, no load transfer. Set enabled=false to restore the old behaviour; restart the Bridge."
+    }
+  },
+  "trailer_visual": {
+    "enabled": true,
+    "placeholder": true,
+    "body_length_m": 12.5,
+    "body_width_m": 2.5,
+    "body_height_m": 2.5,
+    "body_bottom_m": 1.2,
+    "kingpin_to_body_front_m": 1.0,
+    "kingpin_height_m": 1.2,
+    "wheel_radius_m": 0.5,
+    "wheel_track_m": 1.5,
+    "max_render_hitch_error_m": 0.12,
+    "_note": "Placeholder look assembled from unit primitives, driven directly by the existing planar dynamics; no physics, no collision, and it does not represent a real vehicle size. The dimensions are of the body only, without the tractor. Camera frames use the predicted pose and the error is logged every frame; 0.12 m is the display-audit bound and must not be used for physics or safety decisions. Exceeding it only logs a warning; the Bridge aborts on a large error (0.5 m), a sustained error or NaN."
+  },
+  "safety_ray_distance_m": 100.0,
+  "gear_schedule": {
+    "enabled": true,
+    "min_dwell_s": 0.4,
+    "_note": "2026-11-05: gear chosen from the reference shift table on output-shaft rpm (reference parameter mapping to CARLA; the document is not included in this repository), sent as manual_gear_shift. CARLA's autobox shifts on engine speed and reaches gear 8 below 5 m/s. Set enabled=false for the old behaviour; rebuild/restart the Bridge."
+  },
+  "safety_corridor": {
+    "_note": "2026-11-02: ray hits are counted only inside the corridor of the lane the vehicle is currently in (CARLA map lane centre line, not VisionPilot's perceived path). Hits within the close range (close_margin + v*close_reaction + v^2/(2*decel)) always count, so that a vehicle that leaves its lane does not drive into a wall. decel_mps2 must stay consistent with truck_safety.brake_capability_mps2 in the VisionPilot conf. This is a simulation guard, not a real-vehicle design. Set enabled to false to turn it off.",
+    "enabled": true,
+    "half_width_m": 2.25,
+    "close_margin_m": 2.0,
+    "close_reaction_s": 0.6,
+    "decel_mps2": 6.0
+  },
+  "spawn_transform": {
+    "x": -346.59,
+    "y": 276.24,
+    "yaw_deg": 90.0,
+    "z_clearance_m": 0.5,
+    "_note": "PoV_Highway road 1 (OpenDRIVE id 1), lane -1 centre at s=7895 m, CARLA frame (y flipped from the xodr), driving along +y; 6.1 km of near-straight road ahead (R>5 km). Other candidates: road 1 s=50 (-3394.21,-6478.66, yaw 45); road 2 s=998 (-329.62, 6179.76, yaw -90, 4.0 km straight). The map ships no spawn points; the code projects this point onto the lane and refuses a lane that runs more than 15 deg from yaw_deg."
+  }
+}

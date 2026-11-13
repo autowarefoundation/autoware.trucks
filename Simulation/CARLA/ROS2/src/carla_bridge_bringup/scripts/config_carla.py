@@ -24,6 +24,7 @@ from pathlib import Path
 import carla
 
 from carla_bridge_bringup.npc_following import NpcFollowingGuard
+from carla_bridge_bringup.spawn_selection import resolve_spawn_transform
 from carla_bridge_bringup.vehicle_physics_config import (
     WHEEL_RULES, PhysicsConfigError, validate_physics_config)
 
@@ -59,6 +60,17 @@ def _setup_vehicle(world, config):
     bp = candidates[0]
     bp.set_attribute("role_name", config.get("role_name", config.get("id")))
     bp.set_attribute("ros_name", config.get("id"))
+
+    spawn_spec = config.get("spawn_transform")
+    if spawn_spec:
+        # Maps without spawn points (the PoV highway): project a rig-given road position instead.
+        spawn_pt, spawn_info = resolve_spawn_transform(carla, world, map_, spawn_spec)
+        logging.info("map %s: spawn_transform -> (%.2f, %.2f, %.2f) yaw %.1f %s",
+                     map_.name, spawn_pt.location.x, spawn_pt.location.y, spawn_pt.location.z,
+                     spawn_pt.rotation.yaw, spawn_info)
+        vehicle = world.spawn_actor(bp, spawn_pt, attach_to=None)
+        _apply_vehicle_physics(vehicle, config.get("physics", {}))
+        return vehicle
 
     spawn_points = map_.get_spawn_points()
     for i in range(len(spawn_points)):
@@ -318,6 +330,12 @@ def _setup_npc_traffic(world, traffic_manager, config, hero_spawn_index, hero_ac
     bp_library = world.get_blueprint_library()
     map_ = world.get_map()
     spawn_points = map_.get_spawn_points()
+
+    if config.get("spawn_transform") or not spawn_points:
+        if config.get("npc_vehicles"):
+            logging.warning("NPC traffic skipped: map %s has %d spawn points / the hero uses spawn_transform",
+                            map_.name, len(spawn_points))
+        return []
 
     following = config.get("npc_following", {})
     if following:
