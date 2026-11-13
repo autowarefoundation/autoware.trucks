@@ -26,12 +26,28 @@ public:
     // limit by planned braking. 1e9 when disabled, when the path is too short, or on a straight.
     double curve_speed_cap(const std::vector<visionpilot::PathPoint>& reference, double ego_v) const;
 
+    // Lateral assist for the delayed, lagging truck response. Both 0 (default) = plain pure pursuit.
+    //   predict_s   : advance the ego pose by this long (constant speed and yaw rate, rear-axle bicycle)
+    //                 before pure pursuit, so the command is computed for where the truck will be.
+    //   yaw_damping : road-wheel rad per rad/s of (yaw rate - speed * path curvature) subtracted from
+    //                 the pure-pursuit angle. Path curvature is taken from the visible reference path.
+    struct SteerAssist {
+        double predict_s = 0.0;
+        double yaw_damping = 0.0;
+    };
+    void set_steer_assist(const SteerAssist& assist) { steer_assist_ = assist; }
+
     // What the last compute_path_plan() used (read-only diagnostics; never feeds back into control).
     struct PathPlanTrace {
         bool valid = false;
         double target_x_m = 0, target_y_m = 0, rear_x_m = 0, curvature = 0, delta_rad = 0;
         double path_yaw_rad = 0;               // path heading at the target point
         double clamp_unsaturated_delta_rad = 0; // delta before the steering-limit clamp
+        double predict_dyaw_rad = 0;           // yaw advanced by the pose prediction (0 = off)
+        double damping_rad = 0;                // wheel angle removed by yaw damping (0 = off)
+        double kappa_ref = 0;                  // path curvature used as the damping reference
+        double yaw_rate_rps = 0;               // yaw rate passed in
+        double ref_x0 = 0, ref_y0 = 0, ref_x1 = 0, ref_y1 = 0, ref_x2 = 0, ref_y2 = 0; // first 3 points of the path used
     };
     const PathPlanTrace& last_path_plan_trace() const { return trace_; }
 
@@ -69,11 +85,15 @@ public:
         double cipo_distance);
 
     // Truck: track the sampled forward reference directly from the rear axle.
+    // ego_pose is the pose `reference` is expressed in (front-bumper frame); with an invalid pose
+    // or yaw_rate_rps the SteerAssist terms are skipped and the result is the plain pure pursuit.
     Plan compute_path_plan(const std::vector<visionpilot::PathPoint>& reference,
                            double ego_v, double wheelbase_m, double rear_axle_offset_m,
                            double observed_min_m, bool nearfield_trusted,
                            bool has_cipo, double cipo_v, double cipo_distance,
-                           double steering_limit_rad);
+                           double steering_limit_rad,
+                           const visionpilot::Pose2D& ego_pose = visionpilot::Pose2D{},
+                           double yaw_rate_rps = 0.0);
 
 private:
     double L_;            // Front-axle to CoG (m)
@@ -81,6 +101,7 @@ private:
     // LongitudinalPlanner::Config cfg_;
     LongitudinalPlanner         longitudinal_planner;
     CurvePreview                curve_preview_;
+    SteerAssist                 steer_assist_;
     PathPlanTrace               trace_;
     LateralPlanner              lateral_planner;
 

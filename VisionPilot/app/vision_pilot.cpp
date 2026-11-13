@@ -94,6 +94,7 @@ int main(int argc, char** argv)
     Planner planner(cfg.speed_limit, cfg.L, cfg.planner_free_road_accel_mps2);
     planner.set_curve_preview({cfg.planner_curve_lat_accel_mps2, cfg.planner_curve_min_m, cfg.planner_curve_max_m,
                                cfg.planner_curve_decel_mps2, cfg.planner_curve_min_speed_mps, cfg.planner_curve_lag_s});
+    planner.set_steer_assist({cfg.planner_steer_predict_s, cfg.planner_steer_yaw_damping});
     TruckSafety truck_safety(cfg.truck_safety);
     auto last_safety_mode = TruckSafety::Mode::Stopped;
     std::string last_safety_reason;
@@ -252,7 +253,9 @@ int main(int argc, char** argv)
                 reference_plan=planner.compute_path_plan(r->lateral.reference,ego_v,
                     current_state.wheelbase_m,current_state.rear_axle_offset_m,
                     r->lateral.path_x_min_m,r->lateral.nearfield_trusted,
-                    has_cipo,cipo_v,cipo_dist,cfg.truck_safety.steering_limit_rad);
+                    has_cipo,cipo_v,cipo_dist,cfg.truck_safety.steering_limit_rad,
+                    aligned_state ? r->lateral.reference_pose : visionpilot::Pose2D{},
+                    current_state.yaw_rate_radps);
                 safety_input.path_steering_valid=aligned_state && r->lateral.valid
                     && current_state.pose.stamp_s-r->lateral.reference_stamp_s
                         <= path_steering_age_limit_s(safety_input.path_retained,
@@ -267,7 +270,9 @@ int main(int argc, char** argv)
                     FILE* f = (path && *path) ? std::fopen(path, "w") : nullptr;
                     if (f) std::fputs("image_stamp,pose_x,pose_y,pose_yaw,speed,cte,epsi,path_valid,path_xmin,path_xmax,"
                                       "target_x,target_y,rear_x,curvature,delta,delta_unclamped,path_yaw_at_target,"
-                                      "wheelbase,rear_offset,path_y_5,path_y_10,path_y_15,path_y_20,path_y_30\n", f);
+                                      "wheelbase,rear_offset,path_y_5,path_y_10,path_y_15,path_y_20,path_y_30,"
+                                      "predict_dyaw,damping,kappa_ref,yaw_rate,"
+                                      "ref0_x,ref0_y,ref1_x,ref1_y,ref2_x,ref2_y\n", f);
                     return f;
                 }();
                 if (steer_trace) {
@@ -277,12 +282,14 @@ int main(int argc, char** argv)
                     for (int k = 0; k < 5; ++k)
                         if (!visionpilot::path_at_x(r->lateral.reference, xs[k], py[k], unused_yaw)) py[k] = NAN;
                     std::fprintf(steer_trace, "%.3f,%.3f,%.3f,%.5f,%.3f,%.4f,%.5f,%d,%.2f,%.2f,%.3f,%.4f,%.3f,%.6f,%.5f,%.5f,%.5f,%.3f,%.3f,"
-                                 "%.4f,%.4f,%.4f,%.4f,%.4f\n",
+                                 "%.4f,%.4f,%.4f,%.4f,%.4f,%.5f,%.5f,%.6f,%.5f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f\n",
                                  source_stamp, current_state.pose.x_m, current_state.pose.y_m, current_state.pose.yaw_rad, ego_v,
                                  cte, epsi, tr.valid ? 1 : 0, (double)r->lateral.path_x_min_m, (double)r->lateral.path_x_max_m,
                                  tr.target_x_m, tr.target_y_m, tr.rear_x_m, tr.curvature, tr.delta_rad, tr.clamp_unsaturated_delta_rad,
                                  tr.path_yaw_rad, current_state.wheelbase_m, current_state.rear_axle_offset_m,
-                                 py[0], py[1], py[2], py[3], py[4]);
+                                 py[0], py[1], py[2], py[3], py[4],
+                                 tr.predict_dyaw_rad, tr.damping_rad, tr.kappa_ref, tr.yaw_rate_rps,
+                                 tr.ref_x0, tr.ref_y0, tr.ref_x1, tr.ref_y1, tr.ref_x2, tr.ref_y2);
                     std::fflush(steer_trace);
                 }
             }

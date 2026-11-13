@@ -29,6 +29,10 @@ add_executable(test_curve_preview test_curve_preview.cpp)
 target_link_libraries(test_curve_preview PRIVATE planning)
 add_test(NAME curve_preview COMMAND test_curve_preview)
 
+add_executable(test_steer_assist test_steer_assist.cpp)
+target_link_libraries(test_steer_assist PRIVATE planning)
+add_test(NAME steer_assist COMMAND test_steer_assist)
+
 add_executable(test_truck_safety test_truck_safety.cpp)
 target_link_libraries(test_truck_safety PRIVATE planning)
 add_test(NAME truck_safety COMMAND test_truck_safety)

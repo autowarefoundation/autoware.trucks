@@ -47,6 +47,8 @@ struct Config {
     // Look-ahead curve speed limit (0 lateral acceleration = off).
     double planner_curve_lat_accel_mps2 = 0.0, planner_curve_min_m = 10.0, planner_curve_max_m = 35.0;
     double planner_curve_decel_mps2 = 2.0, planner_curve_min_speed_mps = 3.0, planner_curve_lag_s = 0.6;
+    // Pure-pursuit assist: advance the pose by predict_s and subtract damping*(yaw_rate - v*path_curvature). 0 = off.
+    double planner_steer_predict_s = 0.0, planner_steer_yaw_damping = 0.0;
 
     TruckSafetyConfig truck_safety;
 
