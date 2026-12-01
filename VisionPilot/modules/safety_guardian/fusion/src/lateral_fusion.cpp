@@ -30,6 +30,8 @@ void LateralFusion::reset()
 {
     cy_.clear();  cy_init_ = false;
     k_.clear();   k_init_  = false;
+    observations_.clear(); previous_reference_ = {};
+    candidate_reference_.clear(); candidate_since_s_ = -1.0; reference_time_s_ = 0.0;
 }
 
 // ─── Public update ────────────────────────────────────────────────────────────
@@ -37,22 +39,25 @@ void LateralFusion::reset()
 LateralFusionEstimate LateralFusion::update(
     const models::AutoSteerOutput& steer,
     const models::AutoDriveOutput& drive,
-    float dt_s)
+    float dt_s, const visionpilot::Pose2D& pose)
 {
     LateralFusionEstimate est;
     const float dt = (dt_s > 1e-6f) ? dt_s : cfg_.dt_s;
+    if (cfg_.robust_path) return update_reference(steer, dt, pose);
 
     // ── Step 2: project AutoSteer waypoints → world points ───────────────────
     PathParams path;
     if (steer.valid) {
         const auto pts = project_waypoints(steer);
         est.path_points = static_cast<int>(pts.size());
-        if (!pts.empty())
-            path = fit_ransac(pts);
+        path = fit_ransac(pts);
+    } else {
+        path.reason = "model_invalid";
     }
 
 
         est.path_valid         = path.valid;
+        est.path_reason        = path.reason;
         est.raw_cte_m          = path.cte_m;
         est.raw_yaw_rad        = path.yaw_rad;
         est.raw_path_curvature = path.curvature;
@@ -186,12 +191,13 @@ LateralFusion::project_waypoints(const models::AutoSteerOutput& steer) const
         const float v_px = (N_WP <= 1) ? 0.f
             : static_cast<float>(i) * (NET_H - 1.f) / static_cast<float>(N_WP - 1);
 
-        if (steer.h_vector[i] < 0.5f) continue;
+        if (!std::isfinite(steer.h_vector[i]) || steer.h_vector[i] < 0.5f
+            || !std::isfinite(steer.xp[i]) || steer.xp[i] < 0.f || steer.xp[i] > 1.f) continue;
 
         const float u_px = steer.xp[i] * NET_W;
         auto [xw, yw] = project_world(H_, u_px, v_px);
         // Keep points in a sensible forward range for the polynomial fit
-        if (xw < 0.5f || xw > 120.f) continue;
+        if (!std::isfinite(xw) || !std::isfinite(yw) || xw < 0.5f || xw > 120.f) continue;
         out.push_back({xw, yw});
     }
     return out;
@@ -255,8 +261,19 @@ LateralFusion::fit_ransac(const std::vector<WorldPt>& pts) const
     if (static_cast<int>(best_inliers_pts.size()) >= 3) {
         PathParams final_fit = fit_quadratic(best_inliers_pts, cfg_.curv_x_min_m, cfg_.curv_x_max_m);
         final_fit.inliers    = static_cast<int>(best_inliers_pts.size());
-        if (final_fit.inliers < cfg_.ransac_min_inliers) return {};
-        if (std::abs(final_fit.cte_m) > cfg_.max_abs_cte_m) return {};
+        if (!final_fit.valid) return final_fit;
+        if (cfg_.reference_x_m >= 0.0f) {
+            const float x = cfg_.reference_x_m;
+            final_fit.cte_m = eval_quad(final_fit.a, final_fit.b, final_fit.c, x);
+            final_fit.yaw_rad = std::atan(2.f * final_fit.a * x + final_fit.b);
+        }
+        if (final_fit.inliers < cfg_.ransac_min_inliers) {
+            final_fit.valid = false;
+            final_fit.reason = "insufficient_inliers";
+        } else if (std::abs(final_fit.cte_m) > cfg_.max_abs_cte_m) {
+            final_fit.valid = false;
+            final_fit.reason = "excessive_cte";
+        }
         return final_fit;
     }
     return {};
@@ -312,10 +329,15 @@ LateralFusion::fit_quadratic(const std::vector<WorldPt>& pts,
     }
 
     cv::Mat sol;
-    if (!cv::solve(A, B, sol, cv::DECOMP_SVD)) return {};
+    if (!cv::solve(A, B, sol, cv::DECOMP_SVD)) {
+        PathParams failed;
+        failed.reason = "fit_failed";
+        return failed;
+    }
 
     PathParams p;
     p.valid = true;
+    p.reason = "ok";
     p.a = sol.at<float>(0);
     p.b = sol.at<float>(1);
     p.c = sol.at<float>(2);

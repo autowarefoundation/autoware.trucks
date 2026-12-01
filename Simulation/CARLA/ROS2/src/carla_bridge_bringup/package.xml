@@ -10,6 +10,7 @@
   <buildtool_depend>ament_python</buildtool_depend>
 
   <exec_depend>ros2launch</exec_depend>
+  <exec_depend>carla_vehicle_speed_publisher</exec_depend>
   
   <export>
     <build_type>ament_python</build_type>

@@ -171,8 +171,9 @@ int main(int argc, char** argv)
             pipeline.latency().print();
 
             const double ego_v = speeds[frame_number++];
-            const double cte = r->lateral.cte_m;
-            const double epsi = r->lateral.yaw_rad;
+            // Fusion is path-minus-ego (+left); MPC errors are ego-minus-path.
+            const double cte = -r->lateral.cte_m;
+            const double epsi = -r->lateral.yaw_rad;
             const double kappa = r->lateral.curvature;
 
             // has_cipo: tracker-based — true only when filter tracks a target
@@ -183,7 +184,7 @@ int main(int argc, char** argv)
             const double cipo_dist = r->cipo.distance_m;
 
             const double raw_cte = r->lateral.path_valid
-                                       ? static_cast<double>(r->lateral.raw_cte_m)
+                                       ? -static_cast<double>(r->lateral.raw_cte_m)
                                        : cte;
             const Plan plan = planner.compute_plan(
                 cte, epsi, kappa, ego_v, has_cipo, cipo_v, cipo_dist);

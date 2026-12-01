@@ -3,6 +3,7 @@
 #include <string>
 #include <engine/onnx_engine.hpp>
 #include <models/inference.hpp>
+#include <planning/truck_safety.hpp>
 
 namespace vpe = visionpilot::engine;
 namespace vpm = visionpilot::models;
@@ -41,6 +42,18 @@ struct Config {
 
     double speed_limit;
     double L;
+    // IDM free-road acceleration scale [m/s^2]; <= 0 keeps the planner default.
+    double planner_free_road_accel_mps2 = 0.0;
+    // Look-ahead curve speed limit (0 lateral acceleration = off).
+    double planner_curve_lat_accel_mps2 = 0.0, planner_curve_min_m = 10.0, planner_curve_max_m = 35.0;
+    double planner_curve_decel_mps2 = 2.0, planner_curve_min_speed_mps = 3.0, planner_curve_lag_s = 0.6;
+    // Pure-pursuit assist: advance the pose by predict_s and subtract damping*(yaw_rate - v*path_curvature). 0 = off.
+    double planner_steer_predict_s = 0.0, planner_steer_yaw_damping = 0.0;
+    // Curve cap extras (0 / false = off): overspeed response gain [1/s] and the driven-curvature cap.
+    double planner_curve_overspeed_gain = 0.0;
+    bool planner_curve_current_curvature = false;
+
+    TruckSafetyConfig truck_safety;
 
     bool visualization_on = false;
     bool webrtc_on = false;

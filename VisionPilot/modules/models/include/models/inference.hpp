@@ -11,6 +11,7 @@
 #include <optional>
 #include <string>
 #include <filesystem>
+#include <functional>
 
 namespace visionpilot::engine {
 class OnnxEngine;
@@ -22,6 +23,18 @@ struct Config {
     std::string precision    = "fp32";
     bool        fusion_debug = false;
     float       cte_bias_m   = 0.0f;  // camera mounting offset [m] — subtracted from raw CTE before filter
+    float       reference_x_m = -1.0f; // negative: closest waypoint; zero: ego/bumper origin
+    bool        robust_path = false;
+    float       path_memory_s = 15.f, max_observed_range_m = 45.f, near_line_span_m = 12.f;
+    // Reject only a sustained material reference-path displacement.  These are
+    // intentionally configurable because truck camera/path behaviour differs
+    // from the passenger-car reference data.
+    float       temporal_jump_threshold_m = .8f;
+    float       temporal_candidate_delta_m = .25f;
+    float       temporal_candidate_stable_s = .55f;
+    // Window-collapse guard; 0 keeps the legacy acceptance rule.
+    float       window_collapse_ratio = 0.f, collapse_candidate_stable_s = 3.f;
+    float       retain_min_span_m = 8.f;
 };
 
 struct LatencyStats {
@@ -39,6 +52,8 @@ struct InferenceFrameResult {
     double      ad_ms    = 0;
     double      as_ms    = 0;
     double      asp_ms   = 0;
+    double      source_stamp_s = -1.0, image_dt_s = 0.1;
+    visionpilot::Pose2D source_pose;
 
     AutoDriveOutput              auto_drive;
     AutoSteerOutput              auto_steer;
@@ -57,7 +72,14 @@ public:
     // resized : plain-resized 1024×512 image → AutoSteer + AutoSpeed.
     //           If empty, falls back to warped for all networks (legacy behaviour).
     std::optional<InferenceFrameResult> process(const cv::Mat& warped,
-                                                const cv::Mat& resized = {});
+                                                const cv::Mat& resized = {},
+                                                double source_stamp_s = -1.0,
+                                                const visionpilot::Pose2D& source_pose = {});
+
+    // Resolve the acquisition pose after inference, when the independent
+    // vehicle-state subscriber has received the matching physics frame.
+    void set_pose_provider(std::function<visionpilot::Pose2D(double)> provider)
+    { pose_provider_ = std::move(provider); }
 
     // Compute and apply H_resized to both fusion modules so that AutoSteer /
     // AutoSpeed outputs are projected correctly when they run on a resized
@@ -77,6 +99,7 @@ public:
 
     void reset();
     const LatencyStats& latency() const { return stats_; }
+    void reset_lateral_tracking() { lat_fusion_.reset(); }
 
 private:
     cv::Mat H_resized_;
@@ -92,6 +115,8 @@ private:
     cv::Mat prev_frame_;
     cv::Mat curr_frame_;
     int     frame_buf_count_ = 0;
+    double last_source_stamp_s_ = -1.0;
+    std::function<visionpilot::Pose2D(double)> pose_provider_;
 };
 
 }  // namespace visionpilot::models

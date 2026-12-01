@@ -20,6 +20,9 @@ struct Config {
 
     // GPU device index (cuda and tensorrt)
     int device_id = 0;
+    // Three models run concurrently; per-session automatic all-core pools
+    // can starve ROS callbacks on large workstations.
+    int cpu_intra_op_threads = 8;
 };
 
 // OnnxEngine owns the ORT environment and carries execution-provider config.
