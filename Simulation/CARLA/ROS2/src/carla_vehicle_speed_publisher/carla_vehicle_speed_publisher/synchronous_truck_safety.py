@@ -17,7 +17,7 @@ TRUCK_COMMAND_HOLD_TIMEOUT_S = 2.0
 # the former 0.3 m/s2 clamp is removed. Throttle limit scales with it: with the
 # unchanged 0.2 gain, a 1.5 m/s2 request (3 m/s preview error) gives 0.6.
 MAX_ACCEL_MPS2 = 10.0
-MAX_SPEED_MPS = 16.0
+MAX_SPEED_MPS = 20.0
 MAX_THROTTLE = 1.0
 # Brake pedal <-> deceleration, measured on this rig (dry road, 29 t, steady frames above 3 m/s):
 #   pedal 0.15 -> ~2.4 m/s^2   pedal 1.0 -> ~6.8 m/s^2   (nothing in between has been measured).

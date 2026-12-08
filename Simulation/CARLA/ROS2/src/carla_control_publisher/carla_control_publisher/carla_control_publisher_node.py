@@ -25,7 +25,7 @@ CONTROL_PROFILES = {
         'max_acceleration': 10.0,
         'max_deceleration': 2.0,
         'preview_seconds': 2.0,
-        'max_speed': 16.0,
+        'max_speed': 20.0,
         'max_steering_angle': 0.2618,
         'max_steering_rate': 3.14,
     },
