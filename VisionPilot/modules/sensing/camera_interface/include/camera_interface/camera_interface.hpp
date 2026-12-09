@@ -28,6 +28,9 @@ public:
     virtual bool is_device_open() const = 0;
     // {false, {}} = no frame yet (live) or stream ended (video, no loop).
     virtual std::tuple<bool, cv::Mat> get_latest_frame() = 0;
+    // Acquisition stamp of the frame most recently consumed by get_latest_frame.
+    // A negative value means the source has no timestamp (legacy/video inputs).
+    virtual double frame_timestamp_s() const { return -1.0; }
     virtual std::vector<std::string> get_overlay() const = 0;
 };
 

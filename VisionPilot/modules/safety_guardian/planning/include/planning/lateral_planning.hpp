@@ -14,7 +14,8 @@ public:
 
     // Solve the MPC for the steering sequence.
     //
-    //   state          = [cte, epsi, kappa_road]   (initial conditions)
+    //   state          = [ego-minus-path cte, ego-minus-path heading,
+    //                     left-positive road curvature] (initial conditions)
     //   v_schedule     = predicted speed at each horizon step      (N elements)
     //   kappa_schedule = predicted road curvature at each horizon  (N elements)
     //                    step.  Built by the caller from the current curvature
@@ -24,7 +25,7 @@ public:
     //                    inside the MPC, which keeps the optimiser's
     //                    constraints smooth.
     //
-    // Returns [delta_0, delta_0, delta_1, ..., delta_{N-2}]
+    // Returns [delta_0, delta_1, ..., delta_{N-2}], left-positive radians.
     std::vector<double> compute_steering(double L,
                                         const Eigen::VectorXd& state,
                                         const Eigen::VectorXd& v_schedule,

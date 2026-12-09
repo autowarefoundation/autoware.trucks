@@ -1,5 +1,6 @@
 #include <opencv2/highgui.hpp>
 #include <opencv2/imgproc.hpp>
+#include <algorithm>
 #include <visualization/local_display.hpp>
 #include <visualization/visualization.hpp>
 
@@ -9,9 +10,26 @@
 
 namespace visualization
 {
-LocalDisplay::LocalDisplay(bool show_window) : show_window_(show_window)
+LocalDisplay::LocalDisplay(bool show_window, bool pip_window, int pip_width, int pip_height,
+                           int pip_x, int pip_y, int pip_fps)
+  : show_window_(show_window),
+    pip_window_(pip_window),
+    pip_width_(pip_width),
+    pip_height_(pip_height),
+    pip_x_(pip_x),
+    pip_y_(pip_y),
+    pip_interval_ms_(1000 / std::max(1, pip_fps))
 {
-  if (show_window_) cv::namedWindow("VisionPilot", cv::WINDOW_NORMAL);
+  if (show_window_) {
+    cv::namedWindow("VisionPilot", cv::WINDOW_NORMAL);
+    if (pip_window_) {
+      cv::resizeWindow("VisionPilot", pip_width_, pip_height_);
+      cv::moveWindow("VisionPilot", pip_x_, pip_y_);
+      // Supported by common X11 HighGUI backends. Backends that do not expose
+      // this property ignore it; the user can still raise the named window.
+      cv::setWindowProperty("VisionPilot", cv::WND_PROP_TOPMOST, 1);
+    }
+  }
 }
 
 LocalDisplay::~LocalDisplay()
@@ -31,6 +49,23 @@ void LocalDisplay::set_aux_frame(const cv::Mat & aux)
 bool LocalDisplay::render_frame(const cv::Mat & display_frame)
 {
   if (!show_window_) return true;
+
+  if (pip_window_) {
+    const auto now = std::chrono::steady_clock::now();
+    if (last_pip_render_ != std::chrono::steady_clock::time_point{} &&
+        std::chrono::duration_cast<std::chrono::milliseconds>(now - last_pip_render_).count() <
+          pip_interval_ms_) {
+      return true;
+    }
+    cv::Mat pip_frame;
+    cv::resize(display_frame, pip_frame, cv::Size(pip_width_, pip_height_), 0.0, 0.0,
+               cv::INTER_AREA);
+    cv::imshow("VisionPilot", pip_frame);
+    cv::moveWindow("VisionPilot", pip_x_, pip_y_);
+    cv::waitKey(1);
+    last_pip_render_ = now;
+    return true;
+  }
 
   constexpr int kOriginX = 40;
   constexpr int kOriginY = 40;

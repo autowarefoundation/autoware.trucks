@@ -92,6 +92,17 @@ InferencePipeline::InferencePipeline(engine::OnnxEngine& engine, const Config& c
     fusion::LateralFusion::Config latc;
     latc.debug      = cfg.fusion_debug;
     latc.cte_bias_m = cfg.cte_bias_m;
+    latc.reference_x_m = cfg.reference_x_m;
+    latc.robust_path = cfg.robust_path;
+    latc.path_memory_s = cfg.path_memory_s;
+    latc.max_observed_range_m = cfg.max_observed_range_m;
+    latc.near_line_span_m = cfg.near_line_span_m;
+    latc.temporal_jump_threshold_m = cfg.temporal_jump_threshold_m;
+    latc.temporal_candidate_delta_m = cfg.temporal_candidate_delta_m;
+    latc.temporal_candidate_stable_s = cfg.temporal_candidate_stable_s;
+    latc.window_collapse_ratio = cfg.window_collapse_ratio;
+    latc.collapse_candidate_stable_s = cfg.collapse_candidate_stable_s;
+    latc.retain_min_span_m = cfg.retain_min_span_m;
     lat_fusion_ = fusion::LateralFusion{latc};
 }
 
@@ -133,10 +144,21 @@ void InferencePipeline::set_H_resized(const cv::Mat& H, cv::Size raw_size)
 }
 
 std::optional<InferenceFrameResult> InferencePipeline::process(const cv::Mat& warped,
-                                                               const cv::Mat& resized)
+                                                               const cv::Mat& resized,
+                                                               double source_stamp_s,
+                                                               const visionpilot::Pose2D& source_pose)
 {
     using Clock = std::chrono::steady_clock;
     using Ms    = std::chrono::duration<double, std::milli>;
+    double image_dt = .10;
+    if (source_stamp_s >= 0.0 && last_source_stamp_s_ >= 0.0) {
+        image_dt = source_stamp_s-last_source_stamp_s_;
+        if (image_dt < -.5 || image_dt > 1.2) {
+            reset(); image_dt=.10;
+        } else if (image_dt <= 0.0) return std::nullopt;
+    }
+    if (source_stamp_s >= 0.0) last_source_stamp_s_=source_stamp_s;
+    image_dt=std::clamp(image_dt,.02,1.2);
 
     // Two-frame buffer is warped (for AutoDrive only)
     prev_frame_ = curr_frame_.empty() ? warped.clone() : curr_frame_;
@@ -186,11 +208,14 @@ std::optional<InferenceFrameResult> InferencePipeline::process(const cv::Mat& wa
     out.ad_ms      = ms_drive;
     out.as_ms      = ms_steer;
     out.asp_ms     = ms_speed;
+    out.source_stamp_s = source_stamp_s;
+    out.source_pose = pose_provider_ ? pose_provider_(source_stamp_s) : source_pose;
+    out.image_dt_s = image_dt;
     out.auto_drive = res_drive;
     out.auto_steer = res_steer;
     out.auto_speed = res_speed;
-    out.cipo       = long_fusion_.update(res_drive, res_speed, warped);
-    out.lateral    = lat_fusion_.update(res_steer, res_drive);
+    out.cipo       = long_fusion_.update(res_drive, res_speed, warped, image_dt);
+    out.lateral    = lat_fusion_.update(res_steer, res_drive, image_dt, out.source_pose);
 
     stats_.update(ms_pre, ms_drive, ms_steer, ms_speed, ms_wall);
     return out;
@@ -202,6 +227,7 @@ void InferencePipeline::reset()
     curr_frame_.release();
     frame_buf_count_ = 0;
     frame_count_ = 0;
+    last_source_stamp_s_ = -1.0;
     stats_.reset();
     long_fusion_.reset();
     lat_fusion_.reset();

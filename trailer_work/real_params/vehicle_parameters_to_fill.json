@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "placeholder": true,
+  "gravity_mps2": 9.81,
+  "friction_coefficient": 0.9,
+  "rolling_resistance_coefficient": 0.00541,
+  "air_density_kg_m3": 1.225,
+  "max_drive_force_n": 14400.0,
+  "slip_regularization_mps": 0.5,
+  "steering_time_constant_s": 0.2,
+  "max_steering_rate_radps": 3.14,
+  "max_steering_angle_rad": 0.2618,
+  "max_articulation_rad": 1.2,
+  "max_substep_s": 0.005,
+  "tractor": {
+    "mass_kg": 7000.0,
+    "yaw_inertia_kg_m2": 49178.0,
+    "hitch_x_m": -2.094,
+    "drag_area_m2": 4.5,
+    "axles": [
+      {"name": "front", "x_m": 2.317, "cornering_stiffness_n_per_rad": 110000.0, "max_brake_force_n": 5263.0, "drive_fraction": 0.0, "steered": true},
+      {"name": "rear_1", "x_m": -1.51, "cornering_stiffness_n_per_rad": 140000.0, "max_brake_force_n": 5263.0, "drive_fraction": 0.5},
+      {"name": "rear_2", "x_m": -2.678, "cornering_stiffness_n_per_rad": 140000.0, "max_brake_force_n": 5263.0, "drive_fraction": 0.5}
+    ]
+  },
+  "trailer": {
+    "mass_kg": 22060.0,
+    "yaw_inertia_kg_m2": 244634.0,
+    "hitch_x_m": 4.079,
+    "drag_area_m2": 3.0,
+    "axles": [
+      {"name": "axle_1", "x_m": -4.241, "cornering_stiffness_n_per_rad": 100000.0, "max_brake_force_n": 76665.0},
+      {"name": "axle_2", "x_m": -5.541, "cornering_stiffness_n_per_rad": 100000.0, "max_brake_force_n": 76665.0},
+      {"name": "axle_3", "x_m": -6.841, "cornering_stiffness_n_per_rad": 100000.0, "max_brake_force_n": 76665.0}
+    ]
+  }
+}

@@ -109,6 +109,8 @@ void CameraRos2Interface::image_callback(
 
         // Store latest frame
         latest_frame = cv_image.clone(); // Clone to ensure independent memory
+        latest_stamp_s_ = static_cast<double>(msg->header.stamp.sec)
+            + 1e-9 * msg->header.stamp.nanosec;
         has_latest_frame = true;
     }
 };
@@ -152,12 +154,19 @@ std::tuple<bool, cv::Mat> CameraRos2Interface::get_latest_frame()
 
     // Fetch and consume latest frame
     cv::Mat frame = latest_frame.clone();
+    consumed_stamp_s_ = latest_stamp_s_;
     has_latest_frame = false;
     latest_frame.release();
 
     // Frame is valid
     return std::make_tuple(true, frame);
 };
+
+double CameraRos2Interface::frame_timestamp_s() const
+{
+    std::lock_guard<std::mutex> lock(frame_mutex);
+    return consumed_stamp_s_;
+}
 
 
 // Frame access helpers

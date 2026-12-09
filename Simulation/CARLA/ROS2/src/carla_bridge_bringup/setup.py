@@ -7,7 +7,7 @@ package_name = 'carla_bridge_bringup'
 setup(
     name=package_name,
     version='1.1.0',
-    packages=[],
+    packages=[package_name],
     data_files=[
         ('share/' + package_name, ['package.xml']),
         (os.path.join('share', package_name, 'launch'), glob('launch/*_launch.py')),
